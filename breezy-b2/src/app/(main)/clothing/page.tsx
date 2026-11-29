@@ -92,10 +92,10 @@ export default async function ClothingPage({
         subtitle="因时穿衣 · 护好颈背 · 寒不伤肝"
       />
 
-      <div className="mx-auto grid w-full max-w-3xl gap-4 md:grid-cols-[1fr_320px]">
+      <div className="grid gap-4 md:grid-cols-[1fr_320px]">
         {/* 左：今日养生（原首页今日调养头部信息） */}
         <Card className="border-primary/20 bg-card/80">
-          <CardContent className="flex h-full flex-col justify-center py-6">
+          <CardContent className="flex h-full flex-col justify-center py-5">
             <h2 className="font-brush text-2xl font-bold text-ink">今日养生</h2>
             <p className="mt-1 text-sm text-muted-foreground">{dateText}</p>
             <p className="mt-1 text-xs text-muted-foreground">
@@ -107,8 +107,8 @@ export default async function ClothingPage({
 
         {/* 右：天气方块 */}
         {data ? (
-          <Card className="border-primary/20 bg-card/80 md:aspect-square">
-            <CardContent className="flex h-full flex-col justify-between gap-3 py-6">
+          <Card className="border-primary/20 bg-card/80">
+            <CardContent className="flex h-full flex-col justify-between gap-2 py-5">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="text-sm text-muted-foreground">
@@ -122,8 +122,8 @@ export default async function ClothingPage({
                 <AutoLocateButton manualCity={manualCity} />
               </div>
               <p className="flex items-baseline gap-2">
-                <span className="text-4xl leading-none">{data.weather}</span>
-                <span className="font-brush text-6xl font-bold leading-none text-ink">
+                <span className="text-3xl leading-none">{data.weather}</span>
+                <span className="font-brush text-5xl font-bold leading-none text-ink">
                   {data.temp}
                   <span className="text-2xl">°C</span>
                 </span>
