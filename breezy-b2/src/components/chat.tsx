@@ -576,7 +576,7 @@ export function Chat({ initialText }: { initialText?: string }) {
           </button>
           <div
             ref={quickRef}
-            className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] md:overflow-x-hidden [&::-webkit-scrollbar]:hidden"
           >
             {QUICK_PROMPTS.map((p) => (
               <button
