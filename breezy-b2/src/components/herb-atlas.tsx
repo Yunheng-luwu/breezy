@@ -105,13 +105,27 @@ function AtlasPanel({
   herbs,
   foodLib,
   soups,
+  initialTab = "herb",
+  initialSoupIndex,
 }: {
   herbs: Herb[];
   foodLib: Record<string, AtlasFood>;
   soups: AtlasSoup[];
+  initialTab?: TabKey;
+  /** 直接打开第 N 款药膳的详情 */
+  initialSoupIndex?: number;
 }) {
-  const [tab, setTab] = useState<TabKey>("herb");
-  const [detail, setDetail] = useState<Detail | null>(null);
+  const [tab, setTab] = useState<TabKey>(initialTab);
+  const [detail, setDetail] = useState<Detail | null>(() => {
+    const s = initialSoupIndex != null ? soups[initialSoupIndex] : undefined;
+    if (!s) return null;
+    return {
+      kind: "soup",
+      data: s,
+      img: soupImg(initialSoupIndex as number),
+      tag: soupTag(s.effect),
+    };
+  });
   const foodNames = useMemo(() => Object.keys(foodLib), [foodLib]);
   const teaNames = useMemo(
     () => foodNames.slice(TEA_RANGE.from, TEA_RANGE.to),
@@ -432,58 +446,79 @@ export function HerbAtlas({
   );
 }
 
-/** 饮食页入口：点击打开同一本草图鉴（可指定默认页签） */
-export function AtlasLauncher({
+/** 饮食页：家常药膳精选（中药图鉴样式：一排图片 + 右侧查看全部） */
+export function SoupAtlasSection({
   herbs,
   foodLib,
   soups,
-  label,
-  description,
-  buttonText,
-  defaultTab = "herb",
 }: {
   herbs: Herb[];
   foodLib: Record<string, AtlasFood>;
   soups: AtlasSoup[];
-  label: string;
-  description: string;
-  buttonText: string;
-  defaultTab?: TabKey;
 }) {
   const [open, setOpen] = useState(false);
-  const [tabKey, setTabKey] = useState(defaultTab);
+  const [index, setIndex] = useState<number | null>(null);
+  const preview = soups.slice(0, 8);
+  if (!preview.length) return null;
+
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-5">
+      <div className="mb-4 flex items-center justify-between">
         <div>
-          <h3 className="font-brush text-xl font-bold text-ink">{label}</h3>
-          <p className="mt-1 text-xs text-muted-foreground">{description}</p>
+          <h2 className="font-brush text-2xl font-bold text-ink">家常药膳 · 汤粥炖补</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            汤品 · 粥膳 · 炖补 · 饮品，点开看材料与做法
+          </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setTabKey(defaultTab);
-            setOpen(true);
-          }}
-          className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90"
-        >
-          {buttonText}
-        </button>
+        <div className="flex items-center gap-2">
+          <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs text-primary">
+            精选 {preview.length} 款
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setIndex(null);
+              setOpen(true);
+            }}
+            className="text-sm text-primary hover:underline"
+          >
+            查看全部 →
+          </button>
+        </div>
       </div>
-      <Modal
-        open={open}
-        onClose={() => setOpen(false)}
-        title="本草图鉴"
-        wide
-      >
+      <div className="grid grid-cols-4 gap-3 md:grid-cols-8">
+        {preview.map((s, i) => (
+          <button
+            key={s.name}
+            type="button"
+            onClick={() => {
+              setIndex(i);
+              setOpen(true);
+            }}
+            className="group text-center"
+          >
+            <AtlasImg
+              src={soupImg(i)}
+              emoji="🍲"
+              alt={s.name}
+              className="aspect-square w-full rounded-lg border border-primary/15 transition-transform duration-300 group-hover:scale-[1.03]"
+            />
+            <p className="mt-1 truncate text-sm font-medium text-ink">{s.name}</p>
+            <p className="truncate text-xs text-muted-foreground">{soupTag(s.effect)}</p>
+          </button>
+        ))}
+      </div>
+      <Modal open={open} onClose={() => setOpen(false)} title="本草图鉴" wide>
         <p className="mb-4 text-sm text-muted-foreground">
           日常调理以「药食同源」为原则，适量为宜；体质特殊或正在服药者，请先咨询医师。
         </p>
         <AtlasPanel
-          key={tabKey}
+          key={index ?? "all"}
           herbs={herbs}
           foodLib={foodLib}
           soups={soups}
+          initialTab="soup"
+          initialSoupIndex={index ?? undefined}
         />
       </Modal>
     </>
