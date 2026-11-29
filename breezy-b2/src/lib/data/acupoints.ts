@@ -16,6 +16,8 @@ export interface Acupoint {
   icon: string;
   categories: string[];
   tag?: string;
+  /** 定位配图（public/img/acupoints 下的本地图片） */
+  image?: string;
 }
 
 export const acupoints = acupointsJson as Acupoint[];

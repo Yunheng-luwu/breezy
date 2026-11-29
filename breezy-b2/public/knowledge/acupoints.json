@@ -13,7 +13,8 @@
     "categories": [
       "stress"
     ],
-    "tag": "足厥阴肝经"
+    "tag": "足厥阴肝经",
+    "image": "/img/acupoints/taichong.jpg"
   },
   {
     "name": "合谷穴",
@@ -30,7 +31,8 @@
       "stress",
       "office"
     ],
-    "tag": "手阳明大肠经之原穴"
+    "tag": "手阳明大肠经之原穴",
+    "image": "/img/acupoints/hegu.jpg"
   },
   {
     "name": "膻中穴",
@@ -46,7 +48,8 @@
     "categories": [
       "stress"
     ],
-    "tag": "任脉"
+    "tag": "任脉",
+    "image": "/img/acupoints/danzhong.jpg"
   },
   {
     "name": "内关穴",
@@ -63,7 +66,8 @@
       "sleep",
       "stress"
     ],
-    "tag": "内关穴归属于手厥阴心包经"
+    "tag": "内关穴归属于手厥阴心包经",
+    "image": "/img/acupoints/neiguan.jpg"
   },
   {
     "name": "神门穴",
@@ -79,7 +83,8 @@
     "categories": [
       "sleep"
     ],
-    "tag": "手少阴心经"
+    "tag": "手少阴心经",
+    "image": "/img/acupoints/shenmen.jpg"
   },
   {
     "name": "三阴交",
@@ -95,7 +100,8 @@
     "categories": [
       "sleep"
     ],
-    "tag": "三阴交为足太阴脾经常用腧"
+    "tag": "三阴交为足太阴脾经常用腧",
+    "image": "/img/acupoints/sanyinjiao.jpg"
   },
   {
     "name": "足三里",
@@ -111,7 +117,8 @@
     "categories": [
       "office"
     ],
-    "tag": "足阳明胃经"
+    "tag": "足阳明胃经",
+    "image": "/img/acupoints/zusanli.jpg"
   },
   {
     "name": "风池穴",
@@ -127,7 +134,8 @@
     "categories": [
       "neck"
     ],
-    "tag": "足少阳胆经"
+    "tag": "足少阳胆经",
+    "image": "/img/acupoints/fengchi.jpg"
   },
   {
     "name": "太阳穴",
@@ -144,7 +152,8 @@
       "neck",
       "office"
     ],
-    "tag": "经外奇穴"
+    "tag": "经外奇穴",
+    "image": "/img/acupoints/taiyang.jpg"
   },
   {
     "name": "百会穴",
@@ -161,7 +170,8 @@
       "sleep",
       "office"
     ],
-    "tag": "百会穴属于督脉，是督脉与"
+    "tag": "百会穴属于督脉，是督脉与",
+    "image": "/img/acupoints/baihui.jpg"
   },
   {
     "name": "期门穴",
@@ -177,7 +187,8 @@
     "categories": [
       "stress"
     ],
-    "tag": "足厥阴肝经"
+    "tag": "足厥阴肝经",
+    "image": "/img/acupoints/qimen.jpg"
   },
   {
     "name": "涌泉穴",
@@ -193,6 +204,7 @@
     "categories": [
       "sleep"
     ],
-    "tag": "足少阴肾经"
+    "tag": "足少阴肾经",
+    "image": "/img/acupoints/yongquan.jpg"
   }
 ]
