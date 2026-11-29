@@ -22,7 +22,7 @@ export async function toggleTodoAction(id: number, done: boolean) {
     id,
     uid,
   ]);
-  revalidatePath("/home");
+
   revalidatePath("/rhythm");
 }
 
@@ -33,7 +33,7 @@ export async function toggleAllTodosAction() {
     "UPDATE todos SET is_done = 1 WHERE user_id = ? AND todo_date = CURDATE()",
     [uid],
   );
-  revalidatePath("/home");
+
   revalidatePath("/rhythm");
 }
 
@@ -48,7 +48,7 @@ export async function quickAddTodoAction(content: string) {
      VALUES (?, ?, '', 'ai', CURDATE())`,
     [uid, text],
   );
-  revalidatePath("/home");
+
   revalidatePath("/rhythm");
 }
 
@@ -66,7 +66,7 @@ export async function addTodoAction(fd: FormData) {
      VALUES (?, ?, ?, ?, COALESCE(?, CURDATE()))`,
     [uid, content, time, type, date],
   );
-  revalidatePath("/home");
+
   revalidatePath("/rhythm");
 }
 
@@ -83,7 +83,7 @@ export async function addSymptomAction(fd: FormData) {
     [uid, symptom, severity, cause],
   );
   revalidatePath("/record");
-  revalidatePath("/home");
+
 }
 
 /** 快速记录症状（快捷标签入口，对齐冻结版 quickSymptom/submitSymptom） */
@@ -99,7 +99,7 @@ export async function quickSymptomAction(symptom: string, severity: string, caus
     [uid, name, sev, c],
   );
   revalidatePath("/record");
-  revalidatePath("/home");
+
 }
 
 /** 症状历史翻页：每次取 30 条（客户端「加载更多」调用） */
@@ -138,7 +138,7 @@ export async function addMoodAction(mood: string) {
   if (!m) return;
   await execute("INSERT INTO mood_checkins (user_id, mood) VALUES (?, ?)", [uid, m]);
   revalidatePath("/mood");
-  revalidatePath("/home");
+
 }
 
 /** 穿衣页体感偏好：写回档案，供服务端场景提醒联动 */
@@ -157,7 +157,7 @@ export async function setBodySenseAction(sense: string) {
   }
   revalidatePath("/clothing");
   revalidatePath("/profile");
-  revalidatePath("/home");
+
 }
 
 /** 随手记：新增一条 */
@@ -194,7 +194,7 @@ export async function saveSleepAction(fd: FormData) {
   );
   revalidatePath("/rhythm");
   revalidatePath("/record");
-  revalidatePath("/home");
+
 }
 
 /** 时间轴快捷打卡：按目标时间一键记录某一节点（对齐冻结版 quickRhythmPunch） */
@@ -216,7 +216,7 @@ export async function punchRhythmAction(
   );
   revalidatePath("/rhythm");
   revalidatePath("/record");
-  revalidatePath("/home");
+
 }
 
 /** 调整目标作息时间：写入健康档案（对齐冻结版 saveRhythmTime） */
@@ -284,7 +284,7 @@ export async function saveProfileAction(fd: FormData) {
     );
   }
   revalidatePath("/profile");
-  revalidatePath("/home");
+
 }
 
 export async function saveAssessmentAction(score: number, level: string) {
@@ -297,7 +297,7 @@ export async function saveAssessmentAction(score: number, level: string) {
     uid,
   ]);
   revalidatePath("/profile");
-  revalidatePath("/home");
+
 }
 
 /** 修改昵称与头像（预设 emoji 或 /uploads/avatars/ 路径） */
@@ -311,7 +311,7 @@ export async function saveIdentityAction(name: string, avatar: string) {
   if (!n) return;
   await execute("UPDATE users SET name = ?, avatar = ? WHERE id = ?", [n, a, uid]);
   revalidatePath("/profile");
-  revalidatePath("/home");
+
 }
 
 /** 体质问卷结果写入档案 */
@@ -335,7 +335,7 @@ export async function saveConstitutionAction(value: string) {
     await execute("INSERT INTO health_profiles (user_id, constitution) VALUES (?, ?)", [uid, v]);
   }
   revalidatePath("/profile");
-  revalidatePath("/home");
+
 }
 
 const PREGNANCY_VALUES = new Set(["none", "trying", "pregnant", "breastfeeding"]);

@@ -9,7 +9,6 @@ import { currentUserId, getHealthProfile, getUser } from "@/lib/queries";
 // Sidebar 内部会把 icon 字符串映射到 lucide-react 组件。
 const navItems: { href: string; label: string; icon: string }[] = [
   { href: "/assistant", label: "AI 助手", icon: "sparkles" },
-  { href: "/home", label: "今日调养", icon: "home" },
   { href: "/care", label: "居家保健", icon: "leaf" },
   { href: "/diet", label: "饮食推荐", icon: "utensils" },
   { href: "/clothing", label: "穿衣建议", icon: "shirt" },
