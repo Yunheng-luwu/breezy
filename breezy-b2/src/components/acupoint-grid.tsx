@@ -142,6 +142,16 @@ export function AcupointGrid({
       >
         {detail && (
           <div className="space-y-3 text-sm">
+            {detail.image && (
+              <div className="overflow-hidden rounded-lg border border-border/60 bg-secondary/20">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={detail.image}
+                  alt={`${detail.name}定位配图`}
+                  className="mx-auto max-h-72 w-auto object-contain"
+                />
+              </div>
+            )}
             {[
               ["功效", detail.effect],
               ["定位", detail.location_std || detail.location_easy],
