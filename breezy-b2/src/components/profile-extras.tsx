@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { changePasswordAction, submitFeedbackAction } from "@/lib/auth-actions";
 import { IDENTITY_EDIT_EVENT } from "@/components/identity-avatar";
+import { Modal } from "@/components/ui/modal";
 import { cn } from "@/lib/utils";
 
 /* ============ 提醒设置（localStorage，本设备生效） ============ */
@@ -378,8 +379,8 @@ export function ProfileIdentityEditor({
     }
   };
 
-  if (!open) {
-    return (
+  return (
+    <>
       <button
         type="button"
         onClick={() => {
@@ -392,11 +393,10 @@ export function ProfileIdentityEditor({
       >
         编辑资料
       </button>
-    );
-  }
 
-  return (
-    <div className="w-full max-w-sm space-y-3 rounded-xl border bg-card p-4">
+      {/* 编辑器改为弹窗，避免撑开资料卡布局 */}
+      <Modal open={open} onClose={() => setOpen(false)} title="编辑资料">
+        <div className="space-y-3">
       {/* 实时预览：大头像 + 昵称 */}
       <div className="flex items-center gap-3 rounded-lg bg-accent/50 p-3">
         <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary text-3xl text-primary-foreground">
@@ -494,6 +494,8 @@ export function ProfileIdentityEditor({
           取消
         </button>
       </div>
-    </div>
+        </div>
+      </Modal>
+    </>
   );
 }
