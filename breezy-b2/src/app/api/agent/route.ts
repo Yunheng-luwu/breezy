@@ -122,7 +122,7 @@ const INTENT_CARD_MAP: Array<{
 
 /** 板块入口：保证每轮回答都能点到对应板块，不依赖模型是否记得给 */
 const BOARD_LINKS: Array<{ re: RegExp; label: string; href: string }> = [
-  { re: /首页|今日调养|今日状态|概览|总览/, label: "今日调养", href: "/home" },
+  { re: /今日状态|概览|总览|今天.*安排/, label: "生活节律", href: "/rhythm" },
   { re: /穴位|按揉|按哪|按压|泡脚|足浴|保健|经络|太冲|合谷|足三里|三阴交/, label: "居家保健", href: "/care" },
   { re: /吃|饮食|食谱|茶|粥|汤|食疗|药膳|食材|忌口|图鉴|本草|买菜|购物/, label: "饮食推荐", href: "/diet" },
   { re: /天气|穿衣|降温|保暖|穿什么|下雨|大风|体感|怕冷|怕热/, label: "穿衣建议", href: "/clothing" },
@@ -142,7 +142,7 @@ const CARD_BOARD: Record<string, { label: string; href: string }> = {
   exercise: { label: "功法带练", href: "/practice" },
   practice: { label: "功法带练", href: "/practice" },
   practice_detail: { label: "功法带练", href: "/practice" },
-  overview: { label: "今日调养", href: "/home" },
+  overview: { label: "生活节律", href: "/rhythm" },
   symptom_list: { label: "健康记录", href: "/record" },
   medicine_list: { label: "健康记录", href: "/record" },
   todo_list: { label: "生活节律", href: "/rhythm" },

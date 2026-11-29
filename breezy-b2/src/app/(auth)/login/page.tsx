@@ -104,7 +104,7 @@ export default function LoginPage({
             <Link href="/register" className="text-primary hover:underline">
               注册新账号
             </Link>
-            <Link href="/home" className="text-muted-foreground hover:underline">
+            <Link href="/diet" className="text-muted-foreground hover:underline">
               先体验一下 →
             </Link>
           </div>

@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 /**
  * 输入框上方的常驻快捷提示词（标签短、发送完整问句）
  * 覆盖每个板块的核心功能，顺序与侧栏导航一致：
- * AI 助手 → 今日调养 → 居家保健（穴位 / 泡脚）→ 饮食 → 穿衣
+ * AI 助手 → 居家保健（穴位 / 泡脚）→ 饮食 → 穿衣
  * → 生活节律（睡眠 / 待办）→ 功法带练 → 情绪解压 → 健康记录 → 个人中心
  */
 const QUICK_PROMPTS = [
@@ -42,7 +42,6 @@ const QUICK_PROMPTS = [
  * 与侧栏导航一一对应，排除当前所在的 AI 助手
  */
 const MODULE_LINKS = [
-  { href: "/home", label: "今日调养", emoji: "🌿" },
   { href: "/care", label: "居家保健", emoji: "🦶" },
   { href: "/diet", label: "饮食推荐", emoji: "🍵" },
   { href: "/clothing", label: "穿衣建议", emoji: "🧥" },

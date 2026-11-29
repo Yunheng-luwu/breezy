@@ -327,7 +327,8 @@ function renderCard(card: AgentCardData) {
               </p>
             ))}
           </div>
-          <EntryLink href="/home" label="今日调养 · 首页全览" />
+          <EntryLink href="/profile" label="个人中心 · 看情绪自评" />
+          <EntryLink href="/rhythm" label="生活节律 · 看今日待办" />
         </CardShell>
       );
 
