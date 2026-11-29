@@ -460,6 +460,13 @@ export function SoupAtlasSection({
   const [index, setIndex] = useState<number | null>(null);
   const preview = soups.slice(0, 8);
   if (!preview.length) return null;
+  // 列数跟随实际数量，避免最后一排右侧留空
+  const colsCls =
+    preview.length <= 4
+      ? "md:grid-cols-4"
+      : preview.length <= 6
+        ? "md:grid-cols-6"
+        : "md:grid-cols-8";
 
   return (
     <>
@@ -486,7 +493,7 @@ export function SoupAtlasSection({
           </button>
         </div>
       </div>
-      <div className="grid grid-cols-4 gap-3 md:grid-cols-8">
+      <div className={cn("grid grid-cols-2 gap-3 sm:grid-cols-3", colsCls)}>
         {preview.map((s, i) => (
           <button
             key={s.name}
