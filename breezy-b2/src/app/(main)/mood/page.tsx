@@ -62,7 +62,7 @@ export default async function MoodPage() {
         <div className="mb-4 flex items-center justify-between">
           <h2 className="font-brush text-2xl font-bold text-ink">情绪打卡</h2>
           <span className="text-xs text-muted-foreground">
-            今日已打卡 {todayCount} 次 · 累计 {moodTotal} 条
+            今日情绪打卡 {todayCount} 次
           </span>
         </div>
         <Card>
@@ -74,7 +74,7 @@ export default async function MoodPage() {
                 {moodTotal > 0 && (
                   <div className="mt-4 border-t border-border pt-4">
                     <p className="text-xs font-medium text-muted-foreground">
-                      累计 {moodTotal} 次 · 今日 {todayCount} 次
+                      累计打卡 {moodTotal} 次 · 今日 {todayCount} 次
                     </p>
                     <ul className="mt-2.5 space-y-2">
                       {dist.map(({ mood, n }) => (
