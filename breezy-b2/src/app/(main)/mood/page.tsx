@@ -62,7 +62,7 @@ export default async function MoodPage() {
         <div className="mb-4 flex items-center justify-between">
           <h2 className="font-brush text-2xl font-bold text-ink">情绪打卡</h2>
           <span className="text-xs text-muted-foreground">
-            今日已打卡 {todayCount} 次 · 累计 {moodTotal} 条
+            今日情绪打卡 {todayCount} 次
           </span>
         </div>
         <Card>
@@ -74,7 +74,7 @@ export default async function MoodPage() {
                 {moodTotal > 0 && (
                   <div className="mt-4 border-t border-border pt-4">
                     <p className="text-xs font-medium text-muted-foreground">
-                      累计 {moodTotal} 次 · 今日 {todayCount} 次
+                      累计打卡 {moodTotal} 次 · 今日 {todayCount} 次
                     </p>
                     <ul className="mt-2.5 space-y-2">
                       {dist.map(({ mood, n }) => (
@@ -126,6 +126,12 @@ export default async function MoodPage() {
         </Card>
       </section>
 
+      {/* 解压一刻 */}
+      <section>
+        <h2 className="mb-4 font-brush text-2xl font-bold text-ink">解压一刻</h2>
+        <MoodGames />
+      </section>
+
       {/* 478 呼吸 */}
       <section id="breathing-478" className="scroll-mt-24">
         <h2 className="mb-4 font-brush text-2xl font-bold text-ink">478 呼吸</h2>
@@ -141,12 +147,6 @@ export default async function MoodPage() {
         <h2 className="font-brush text-2xl font-bold text-ink">情绪急救包</h2>
         <p className="mb-4 mt-1 text-sm text-muted-foreground">不求开心，先降一档 · 30 秒起效</p>
         <MoodFirstAid />
-      </section>
-
-      {/* 解压一刻 */}
-      <section>
-        <h2 className="mb-4 font-brush text-2xl font-bold text-ink">解压一刻</h2>
-        <MoodGames />
       </section>
 
       {/* 疏压音乐 */}
