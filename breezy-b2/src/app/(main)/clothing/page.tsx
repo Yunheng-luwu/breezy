@@ -92,7 +92,7 @@ export default async function ClothingPage({
         subtitle="因时穿衣 · 护好颈背 · 寒不伤肝"
       />
 
-      <div className="grid gap-4 md:grid-cols-[1fr_360px]">
+      <div className="mx-auto grid w-full max-w-3xl gap-4 md:grid-cols-[1fr_320px]">
         {/* 左：今日养生（原首页今日调养头部信息） */}
         <Card className="border-primary/20 bg-card/80">
           <CardContent className="flex h-full flex-col justify-center py-6">

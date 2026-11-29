@@ -85,25 +85,6 @@ export default async function DietPage() {
         subtitle="药食同源 · 顺时而食 · 疏肝养胃"
       />
 
-      {/* 今日饮食侧重（天气 + 节气 + 个人状况） */}
-      <div className="rounded-xl border border-primary/20 bg-primary/5 px-4 py-3">
-        <p className="text-xs font-medium text-primary">
-          🌿 {term} · {season}季
-          {weather
-            ? ` ｜ ${weather.city || "本地"} ${weather.temp}°C ${weather.weatherText ?? ""}`
-            : ""}
-        </p>
-        <p className="mt-1 text-sm text-ink">
-          今日侧重：
-          <span className="font-brush text-lg font-semibold text-primary">{focus.label}</span>
-          <span className="ml-2 text-xs text-muted-foreground">
-            带「今日优先」标记的食谱更贴合你
-          </span>
-        </p>
-        <p className="mt-1 text-xs text-muted-foreground">依据：{focus.basis.join(" · ")}</p>
-        <p className="mt-1 text-sm text-muted-foreground">{tempTip || SEASON_DIET[season]}</p>
-      </div>
-
       {/* 养生食谱视频专区 */}
       <RecipeVideoSection />
 
@@ -119,6 +100,25 @@ export default async function DietPage() {
         termFood={getTermFood(now)}
         favNames={favNames}
         focusKeywords={focus.keywords}
+        focusBlock={
+          <div>
+            <p className="text-xs font-medium text-primary">
+              🌿 {term} · {season}季
+              {weather
+                ? ` ｜ ${weather.city || "本地"} ${weather.temp}°C ${weather.weatherText ?? ""}`
+                : ""}
+            </p>
+            <p className="mt-2 text-sm text-ink">
+              今日侧重：
+              <span className="font-brush text-lg font-semibold text-primary">{focus.label}</span>
+              <span className="ml-2 text-xs text-muted-foreground">
+                带「今日优先」标记的食谱更贴合你
+              </span>
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">依据：{focus.basis.join(" · ")}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{tempTip || SEASON_DIET[season]}</p>
+          </div>
+        }
       />
 
       {/* 家常药膳 · 本草图鉴入口 */}
