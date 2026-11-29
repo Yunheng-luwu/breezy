@@ -1,4 +1,5 @@
 import { Card, CardContent } from "@/components/ui/card";
+import { headers, cookies } from "next/headers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TodoToggle } from "@/components/todo-toggle";
@@ -13,6 +14,8 @@ import { PageHero } from "@/components/page-hero";
 import { bannerSets } from "@/lib/data/banners";
 import { addTodoAction, saveSleepAction } from "@/lib/actions";
 import { exerciseData } from "@/lib/content-data";
+import { weatherSleepTip } from "@/lib/season";
+import { CITY_COOKIE, getClothingSmart } from "@/lib/weather";
 import {
   currentUserId,
   getHealthProfile,
@@ -41,6 +44,15 @@ export default async function RhythmPage() {
     getRecentSleep(userId, 7),
     getHealthProfile(userId),
   ]);
+
+  // 今晚作息建议：从首页「作息调养」拆过来，保留天气联动
+  const ip = (headers().get("x-forwarded-for") ?? "").split(",")[0].trim();
+  const cookieCity = cookies().get(CITY_COOKIE)?.value?.trim() || undefined;
+  const weather = await getClothingSmart(cookieCity, ip).catch(() => null);
+  const bedTarget = profile.bedTime || "23:00";
+  const sleepTip = weather
+    ? weatherSleepTip(weather.dayWeather, weather.temp)
+    : "睡前半小时放下手机，温水泡脚 15 分钟，让肝血归藏。";
 
   // 时间轴目标（默认与冻结版一致）
   const goals = [
@@ -242,6 +254,15 @@ export default async function RhythmPage() {
         title="生活节律"
         subtitle="顺时起居 · 轻动疏肝"
       />
+      <Card className="border-primary/20 bg-card/80">
+        <CardContent className="flex flex-wrap items-center gap-2 py-4 text-sm">
+          <span className="text-xl">🌙</span>
+          <span className="font-medium text-ink">今晚作息建议</span>
+          <span className="text-muted-foreground">
+            目标 {bedTarget} 入睡 · {sleepTip}
+          </span>
+        </CardContent>
+      </Card>
       <RhythmTabs sleep={sleepTab} exercise={<ExercisePanel items={exerciseData} />} />
     </div>
   );
