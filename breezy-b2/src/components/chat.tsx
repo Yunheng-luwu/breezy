@@ -8,7 +8,7 @@
 import { useState, useMemo, useEffect, useRef, type FormEvent } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { Send, StopCircle, Sparkles, Plus, History } from "lucide-react";
+import { Send, StopCircle, Sparkles, Plus, History, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { AgentCards, type AgentCardData } from "@/components/agent-cards";
@@ -134,6 +134,14 @@ export function Chat({ initialText }: { initialText?: string }) {
   const [desktopHistoryOpen, setDesktopHistoryOpen] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const quickRef = useRef<HTMLDivElement>(null);
+
+  /** 快捷提示词左右翻页：一次滚过约 80% 可视宽度 */
+  const scrollQuick = (dir: 1 | -1) => {
+    const el = quickRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: "smooth" });
+  };
   const initialSentRef = useRef(false);
   const ensuringRef = useRef<Promise<number | undefined> | null>(null);
   const [activeQ, setActiveQ] = useState(0);
@@ -557,20 +565,41 @@ export function Chat({ initialText }: { initialText?: string }) {
           ))}
         </div>
         {/* 快捷提示词：常驻在输入框上方，点击直接发送 */}
-        <div className="mb-3 flex gap-2 overflow-x-auto pb-1 scrollbar-thin">
-          {QUICK_PROMPTS.map((p) => (
-            <button
-              key={p.label}
-              type="button"
-              disabled={isLoading}
-              onClick={() => submitText(p.text)}
-              title={p.text}
-              className="flex shrink-0 items-center gap-1.5 rounded-full border bg-card px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-foreground disabled:opacity-40"
-            >
-              <span>{p.icon}</span>
-              {p.label}
-            </button>
-          ))}
+        <div className="relative mb-3">
+          <button
+            type="button"
+            onClick={() => scrollQuick(-1)}
+            aria-label="向左翻页"
+            className="absolute -left-2 top-1/2 z-10 hidden h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border bg-card/95 text-muted-foreground shadow transition-colors hover:border-primary hover:text-primary md:flex"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <div
+            ref={quickRef}
+            className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {QUICK_PROMPTS.map((p) => (
+              <button
+                key={p.label}
+                type="button"
+                disabled={isLoading}
+                onClick={() => submitText(p.text)}
+                title={p.text}
+                className="flex shrink-0 items-center gap-1.5 rounded-full border bg-card px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-foreground disabled:opacity-40"
+              >
+                <span>{p.icon}</span>
+                {p.label}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => scrollQuick(1)}
+            aria-label="向右翻页"
+            className="absolute -right-2 top-1/2 z-10 hidden h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border bg-card/95 text-muted-foreground shadow transition-colors hover:border-primary hover:text-primary md:flex"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
         </div>
         <div className="flex items-end gap-2">
           <Textarea
