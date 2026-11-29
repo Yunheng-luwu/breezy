@@ -16,14 +16,25 @@ import Link from "next/link";
 import { ChatSidebar } from "@/components/chat-sidebar";
 import { cn } from "@/lib/utils";
 
-/** 输入框上方的常驻快捷提示词（标签短、发送完整问句） */
+/**
+ * 输入框上方的常驻快捷提示词（标签短、发送完整问句）
+ * 覆盖每个板块的核心功能，顺序与侧栏导航一致：
+ * AI 助手 → 今日调养 → 居家保健（穴位 / 泡脚）→ 饮食 → 穿衣
+ * → 生活节律（睡眠 / 待办）→ 功法带练 → 情绪解压 → 健康记录 → 个人中心
+ */
 const QUICK_PROMPTS = [
-  { icon: "🍵", label: "今天吃什么", text: "今天吃什么比较养肝？" },
-  { icon: "🌙", label: "失眠怎么调", text: "我最近失眠多梦，怎么调理？" },
+  { icon: "✨", label: "你能做什么", text: "你能帮我做哪些养生调理？" },
+  { icon: "🌿", label: "今日怎么调", text: "今天这个节气我该怎么调养？" },
   { icon: "🦶", label: "肩颈按哪里", text: "久坐肩颈僵硬，按哪个穴位比较合适？" },
+  { icon: "🛁", label: "泡脚怎么配", text: "最近失眠、手脚冰凉，泡脚用什么药材？" },
+  { icon: "🍵", label: "今天吃什么", text: "今天吃什么比较养肝？" },
+  { icon: "🌤️", label: "今天穿什么", text: "今天天气怎么样，穿什么合适？" },
+  { icon: "🌙", label: "失眠怎么调", text: "我最近失眠多梦，怎么调理？" },
   { icon: "🧘", label: "八段锦怎么练", text: "八段锦该怎么练？" },
-  { icon: "📝", label: "加个待办", text: "帮我把「今晚10点泡脚」加进待办" },
   { icon: "🌬️", label: "烦躁怎么缓", text: "最近容易烦躁、爱叹气，有什么立刻能做的缓解方法？" },
+  { icon: "📝", label: "加个待办", text: "帮我把「今晚10点泡脚」加进待办" },
+  { icon: "📋", label: "记个症状", text: "帮我记一下今天有点头晕、嗓子干" },
+  { icon: "🧭", label: "我的体质", text: "我是什么体质？平时要注意什么？" },
 ];
 
 const SUGGESTIONS = [
