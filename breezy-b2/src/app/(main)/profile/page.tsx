@@ -3,6 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Assessment } from "@/components/assessment";
 import { ConstitutionTest } from "@/components/constitution-test";
 import { PageHero } from "@/components/page-hero";
+import { bannerSets } from "@/lib/data/banners";
 import { StatsPanel } from "@/components/stats-panel";
 import { IdentityAvatar } from "@/components/identity-avatar";
 import {
@@ -65,7 +66,7 @@ export default async function ProfilePage({
   return (
     <div className="space-y-8">
       <PageHero
-        img="/img/banners/profile.jpg"
+        imgs={bannerSets.home}
         title="个人中心"
         subtitle="健康档案 · 体质测评 · 偏好设置"
       />
