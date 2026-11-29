@@ -5,7 +5,7 @@ import { BodySenseControls, SenseTip, normalizeSense } from "@/components/body-s
 import { PageHero } from "@/components/page-hero";
 import { bannerSets } from "@/lib/data/banners";
 import { getSolarTerm } from "@/lib/data/solar-term";
-import { SEASON_CLOTHING, seasonOf } from "@/lib/season";
+import { SEASON_CLOTHING, SEASON_DIET, seasonOf } from "@/lib/season";
 import { currentUserId, getHealthProfile, getSymptoms, getUser } from "@/lib/queries";
 import {
   buildSceneReminders,
@@ -14,6 +14,8 @@ import {
   type ClothingData,
   type SceneUserCtx,
 } from "@/lib/weather";
+
+const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
 
 const OUTFIT_CARDS = [
   { icon: "👕", label: "内搭", key: "inner" as const },
@@ -78,7 +80,9 @@ export default async function ClothingPage({
   // 节气联动：当前节气 + 当季穿衣重点
   const now = new Date();
   const term = getSolarTerm(now);
-  const seasonTip = SEASON_CLOTHING[seasonOf(now)];
+  const season = seasonOf(now);
+  const seasonTip = SEASON_CLOTHING[season];
+  const dateText = `${now.getFullYear()} 年 ${now.getMonth() + 1} 月 ${now.getDate()} 日 · 周${WEEKDAYS[now.getDay()]}`;
 
   return (
     <div className="space-y-6">
@@ -88,48 +92,78 @@ export default async function ClothingPage({
         subtitle="因时穿衣 · 护好颈背 · 寒不伤肝"
       />
 
-      {data ? (
-        <>
-      <Card className="border-primary/20 bg-card/80">
-        <CardContent className="pt-6">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="text-sm text-muted-foreground">
-                {data.city}
-                {data.weatherText ? ` · ${data.weatherText}` : ""}
-              </p>
-              <div className="mt-1">
-                <CitySwitch manualCity={manualCity} />
+      <div className="grid gap-4 md:grid-cols-[1fr_360px]">
+        {/* 左：今日养生（原首页今日调养头部信息） */}
+        <Card className="border-primary/20 bg-card/80">
+          <CardContent className="flex h-full flex-col justify-center py-6">
+            <h2 className="font-brush text-2xl font-bold text-ink">今日养生</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{dateText}</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              🌿 {term} · {season}季 ｜ {SEASON_DIET[season]}
+            </p>
+            <p className="mt-2 text-xs text-muted-foreground">当季穿衣：{seasonTip}</p>
+          </CardContent>
+        </Card>
+
+        {/* 右：天气方块 */}
+        {data ? (
+          <Card className="border-primary/20 bg-card/80 md:aspect-square">
+            <CardContent className="flex h-full flex-col justify-between gap-3 py-6">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-sm text-muted-foreground">
+                    {data.city}
+                    {data.weatherText ? ` · ${data.weatherText}` : ""}
+                  </p>
+                  <div className="mt-1">
+                    <CitySwitch manualCity={manualCity} />
+                  </div>
+                </div>
+                <AutoLocateButton manualCity={manualCity} />
               </div>
-              <p className="mt-1 flex items-baseline gap-2">
+              <p className="flex items-baseline gap-2">
                 <span className="text-4xl leading-none">{data.weather}</span>
                 <span className="font-brush text-6xl font-bold leading-none text-ink">
                   {data.temp}
                   <span className="text-2xl">°C</span>
                 </span>
               </p>
-            </div>
-            <div className="flex flex-col items-end gap-2">
-              <AutoLocateButton manualCity={manualCity} />
-              <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                 <span>最高 {data.high}°</span>
                 <span>最低 {data.low}°</span>
                 <span>温差 {data.diff}°</span>
                 <span>{data.wind}</span>
                 <span>湿度 {data.humidity}%</span>
               </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+            </CardContent>
+          </Card>
+        ) : (
+          <Card className="border-dashed border-primary/30">
+            <CardContent className="pt-6">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <p className="text-sm text-muted-foreground">
+                  暂时获取不到实时天气，无法给出具体穿衣建议。
+                </p>
+                <AutoLocateButton manualCity={manualCity} />
+              </div>
+              <div className="mt-3">
+                <CitySwitch manualCity={city} />
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">
+                可手动输入城市后重试。未取得实时天气前，不做天气猜测。
+              </p>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+
+      {data && (
+        <>
 
       <div className="rounded-xl border border-primary/30 bg-primary/5 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs font-medium tracking-wide text-primary">
             今日穿衣原则
-          </p>
-          <p className="text-xs text-muted-foreground">
-            🌿 节气 · {term} ｜ {seasonTip}
           </p>
         </div>
         <p className="mt-1 font-brush text-xl leading-relaxed text-ink">
@@ -159,23 +193,6 @@ export default async function ClothingPage({
         ))}
       </div>
         </>
-      ) : (
-        <Card className="border-dashed border-primary/30">
-          <CardContent className="pt-6">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <p className="text-sm text-muted-foreground">
-                暂时获取不到实时天气，无法给出具体穿衣建议。
-              </p>
-              <AutoLocateButton manualCity={manualCity} />
-            </div>
-            <div className="mt-3">
-              <CitySwitch manualCity={city} />
-            </div>
-            <p className="mt-2 text-xs text-muted-foreground">
-              可手动输入城市后重试。未取得实时天气前，不做天气猜测。
-            </p>
-          </CardContent>
-        </Card>
       )}
 
       <div className="grid gap-4 md:grid-cols-2">
