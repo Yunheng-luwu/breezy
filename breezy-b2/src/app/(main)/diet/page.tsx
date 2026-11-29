@@ -1,6 +1,6 @@
 import { headers, cookies } from "next/headers";
 import { DietBoard, DietItemGrid } from "@/components/diet-board";
-import { AtlasLauncher } from "@/components/herb-atlas";
+import { SoupAtlasSection } from "@/components/herb-atlas";
 import { PageHero } from "@/components/page-hero";
 import { bannerSets } from "@/lib/data/banners";
 import { RecipeVideoSection } from "@/components/recipe-video-section";
@@ -121,16 +121,8 @@ export default async function DietPage() {
         }
       />
 
-      {/* 家常药膳 · 本草图鉴入口 */}
-      <AtlasLauncher
-        herbs={herbs}
-        foodLib={foodLib}
-        soups={soups}
-        label="家常药膳 🍲"
-        description="汤品 · 粥膳 · 炖补 · 饮品，材料、做法、适用与禁忌齐全"
-        buttonText="查看药膳"
-        defaultTab="soup"
-      />
+      {/* 家常药膳 · 图鉴精选（一排图片 + 查看全部） */}
+      <SoupAtlasSection herbs={herbs} foodLib={foodLib} soups={soups} />
 
       {/* 食养分类库 */}
       {categories.map((cat) => {
