@@ -126,6 +126,12 @@ export default async function MoodPage() {
         </Card>
       </section>
 
+      {/* 解压一刻 */}
+      <section>
+        <h2 className="mb-4 font-brush text-2xl font-bold text-ink">解压一刻</h2>
+        <MoodGames />
+      </section>
+
       {/* 478 呼吸 */}
       <section id="breathing-478" className="scroll-mt-24">
         <h2 className="mb-4 font-brush text-2xl font-bold text-ink">478 呼吸</h2>
@@ -141,12 +147,6 @@ export default async function MoodPage() {
         <h2 className="font-brush text-2xl font-bold text-ink">情绪急救包</h2>
         <p className="mb-4 mt-1 text-sm text-muted-foreground">不求开心，先降一档 · 30 秒起效</p>
         <MoodFirstAid />
-      </section>
-
-      {/* 解压一刻 */}
-      <section>
-        <h2 className="mb-4 font-brush text-2xl font-bold text-ink">解压一刻</h2>
-        <MoodGames />
       </section>
 
       {/* 疏压音乐 */}
