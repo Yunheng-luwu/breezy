@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Modal } from "@/components/ui/modal";
 import { FavButton } from "@/components/favorite-button";
 import { RecipeVideoPlayer } from "@/components/recipe-video";
@@ -162,6 +162,7 @@ export function DietBoard({
   termFood,
   favNames,
   focusKeywords = [],
+  focusBlock,
 }: {
   principles: string[];
   initialPrinciple: string;
@@ -174,6 +175,8 @@ export function DietBoard({
   termFood: TermInfo | null;
   favNames: string[];
   focusKeywords?: string[];
+  /** 左侧「今日侧重」内容，与右侧饮食原则并排展示 */
+  focusBlock?: ReactNode;
 }) {
   const [principle, setPrinciple] = useState(initialPrinciple);
   const [recipes, setRecipes] = useState<Recipe[]>(initialRecipes);
@@ -250,25 +253,21 @@ export function DietBoard({
 
   return (
     <>
-      {/* 今日饮食原则 */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-primary/30 bg-primary/5 p-5">
+      {/* 今日侧重 + 今日饮食原则：左右并排，不加外边框 */}
+      <div className="grid gap-6 md:grid-cols-2">
+        {focusBlock && <div className="min-w-0">{focusBlock}</div>}
         <div className="min-w-0">
-          <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs text-primary">
-            今日饮食原则
-          </span>
+          <span className="text-xs font-medium text-primary">今日饮食原则</span>
           <p className="mt-2 font-brush text-xl leading-relaxed text-ink">{principle}</p>
           <p className="mt-1 text-xs text-muted-foreground">
             原则每日轮换；「今日优先」按你的记录与天气计算
           </p>
-        </div>
-        <div className="flex flex-col items-center gap-2">
-          <span className="text-4xl">🍵</span>
           <button
             type="button"
             onClick={shuffle}
-            className="text-xs text-primary hover:underline"
+            className="mt-2 inline-flex items-center gap-1 text-xs text-primary hover:underline"
           >
-            换一批
+            🍵 换一批
           </button>
         </div>
       </div>

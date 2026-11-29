@@ -6,6 +6,7 @@
  * - 点击卡片弹出视频播放器（详情与做法仍在原食谱弹窗）
  */
 import { useRef, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { RecipeVideoPlayer } from "@/components/recipe-video";
 import { RECIPE_VIDEOS, type RecipeVideo } from "@/lib/data/recipe-videos";
@@ -61,6 +62,13 @@ export function RecipeVideoSection() {
 
   if (!RECIPE_VIDEOS.length) return null;
 
+  /** 左右箭头翻页：一次滚过约 80% 可视宽度 */
+  const scrollPage = (dir: 1 | -1) => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: "smooth" });
+  };
+
   return (
     <section>
       <div className="mb-4 flex items-end justify-between">
@@ -75,15 +83,34 @@ export function RecipeVideoSection() {
         </span>
       </div>
 
-      <div
-        ref={scrollerRef}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
-        onClickCapture={onClickCapture}
-        onDragStart={(e) => e.preventDefault()}
-        style={{ scrollSnapType: dragging ? "none" : undefined }}
+      <div className="relative">
+        {/* 左右翻页箭头（参考轮播图样式） */}
+        <button
+          type="button"
+          onClick={() => scrollPage(-1)}
+          aria-label="向左翻页"
+          className="absolute -left-3 top-1/2 z-10 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border bg-card/95 text-muted-foreground shadow-md transition-colors hover:border-primary hover:text-primary md:flex"
+        >
+          <ChevronLeft className="h-5 w-5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => scrollPage(1)}
+          aria-label="向右翻页"
+          className="absolute -right-3 top-1/2 z-10 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border bg-card/95 text-muted-foreground shadow-md transition-colors hover:border-primary hover:text-primary md:flex"
+        >
+          <ChevronRight className="h-5 w-5" />
+        </button>
+
+        <div
+          ref={scrollerRef}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+          onClickCapture={onClickCapture}
+          onDragStart={(e) => e.preventDefault()}
+          style={{ scrollSnapType: dragging ? "none" : undefined }}
         className={cn(
           "-mx-1 flex select-none gap-3 overflow-x-auto px-1 pb-2",
           !dragging && "snap-x snap-mandatory",
@@ -131,6 +158,7 @@ export function RecipeVideoSection() {
             </button>
           </div>
         ))}
+        </div>
       </div>
 
       <Modal open={!!active} onClose={() => setActive(null)} title={active?.name ?? ""}>
