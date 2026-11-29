@@ -8,7 +8,7 @@ import { bannerSets } from "@/lib/data/banners";
 import { getSolarTerm } from "@/lib/data/solar-term";
 import { SEASON_MOOD, seasonOf, weatherMoodTip } from "@/lib/season";
 import { CITY_COOKIE, getClothingSmart } from "@/lib/weather";
-import { currentUserId, getRecentMood, getMoodStats } from "@/lib/queries";
+import { currentUserId, getTodayMood, getMoodStats } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -20,8 +20,8 @@ const SCENES = [
 
 export default async function MoodPage() {
   const uid = await currentUserId();
-  // 右侧列表只取最近若干条（滚动展示），分布与次数则按全量统计
-  const [moods, moodStats] = await Promise.all([getRecentMood(uid, 20), getMoodStats(uid)]);
+  // 右侧列表只看今天（每日重置），分布与累计次数仍按全量统计
+  const [todayMoods, moodStats] = await Promise.all([getTodayMood(uid), getMoodStats(uid)]);
 
   // 天气 / 节气联动：按实况给今日舒压建议（记住的城市 cookie > IP 定位）
   const now = new Date();
@@ -62,7 +62,7 @@ export default async function MoodPage() {
         <div className="mb-4 flex items-center justify-between">
           <h2 className="font-brush text-2xl font-bold text-ink">情绪打卡</h2>
           <span className="text-xs text-muted-foreground">
-            今日情绪 · 累计 {moodTotal} 条
+            今日已打卡 {todayCount} 次 · 累计 {moodTotal} 条
           </span>
         </div>
         <Card>
@@ -97,15 +97,19 @@ export default async function MoodPage() {
               </div>
               <div className="border-t border-border pt-4 md:border-l md:border-t-0 md:pl-6 md:pt-0">
                 <p className="mb-2 text-xs font-medium text-muted-foreground">
-                  最近记录 · 共 {moodTotal} 条
+                  今日记录 · 共 {todayMoods.length} 条
                 </p>
-                {moods.length === 0 ? (
-                  <p className="py-4 text-center text-sm text-muted-foreground">
-                    还没有记录，先给此刻的自己一个词吧。
-                  </p>
+                {todayMoods.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center gap-1 py-6 text-center">
+                    <span className="text-2xl">🌿</span>
+                    <p className="text-sm font-medium text-ink">今日还未打卡</p>
+                    <p className="text-xs text-muted-foreground">
+                      点上方任何一个词，记下此刻的心情
+                    </p>
+                  </div>
                 ) : (
                   <ul className="max-h-[248px] space-y-2 overflow-y-auto pr-1">
-                    {moods.map((m, i) => (
+                    {todayMoods.map((m, i) => (
                       <li
                         key={`${m.time}-${i}`}
                         className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm"

@@ -313,6 +313,18 @@ export async function getRecentMood(
   );
 }
 
+/** 今日情绪打卡（每日重置，只展示当天记录） */
+export async function getTodayMood(
+  userId: number,
+): Promise<{ id: number; mood: string; time: string }[]> {
+  return query<{ id: number; mood: string; time: string }>(
+    `SELECT id, mood, DATE_FORMAT(created_at, '%H:%i') AS time
+       FROM mood_checkins WHERE user_id = ? AND created_at >= CURDATE()
+      ORDER BY created_at DESC`,
+    [userId],
+  );
+}
+
 /** 情绪统计：累计次数、今日次数、全量情绪分布（不写死条数） */
 export async function getMoodStats(userId: number) {
   const rows = await query<{ total: number; today: number | null }>(
