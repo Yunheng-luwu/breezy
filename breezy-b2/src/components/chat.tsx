@@ -565,12 +565,12 @@ export function Chat({ initialText }: { initialText?: string }) {
           ))}
         </div>
         {/* 快捷提示词：常驻在输入框上方，点击直接发送 */}
-        <div className="relative mb-3">
+        <div className="relative mb-3 md:px-8">
           <button
             type="button"
             onClick={() => scrollQuick(-1)}
             aria-label="向左翻页"
-            className="absolute -left-2 top-1/2 z-10 hidden h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border bg-card/95 text-muted-foreground shadow transition-colors hover:border-primary hover:text-primary md:flex"
+            className="absolute left-0 top-1/2 z-10 hidden h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border bg-card/95 text-muted-foreground shadow transition-colors hover:border-primary hover:text-primary md:flex"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -596,7 +596,7 @@ export function Chat({ initialText }: { initialText?: string }) {
             type="button"
             onClick={() => scrollQuick(1)}
             aria-label="向右翻页"
-            className="absolute -right-2 top-1/2 z-10 hidden h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border bg-card/95 text-muted-foreground shadow transition-colors hover:border-primary hover:text-primary md:flex"
+            className="absolute right-0 top-1/2 z-10 hidden h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border bg-card/95 text-muted-foreground shadow transition-colors hover:border-primary hover:text-primary md:flex"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
