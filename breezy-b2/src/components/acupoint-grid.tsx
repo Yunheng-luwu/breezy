@@ -6,43 +6,49 @@ import { FavButton } from "@/components/favorite-button";
 import { quickAddTodoAction } from "@/lib/actions";
 import type { Acupoint } from "@/lib/data/acupoints";
 import { cn } from "@/lib/utils";
+import {
+  Footprints,
+  Hand,
+  Heart,
+  HeartPulse,
+  MoonStar,
+  Wind,
+  Sun,
+  Brain,
+  Activity,
+  Droplets,
+  type LucideIcon,
+} from "lucide-react";
 
-/** 穴位 → 书法首字：圆底 + font-brush，中式韵味最浓
- *  取名字第一个字，特殊情况微调（如"三阴交"/"太阳穴"等避免重复或单字过弱） */
-const ACU_CHAR: Record<string, string> = {
-  太冲穴: "太",
-  合谷穴: "合",
-  膻中穴: "膻",
-  内关穴: "内",
-  神门穴: "神",
-  三阴交: "阴", // 取"阴"避免和足三里同用"三"
-  足三里: "足",
-  风池穴: "风",
-  太阳穴: "阳", // 取"阳"避免和太冲同用"太"
-  百会穴: "百",
-  期门穴: "期",
-  涌泉穴: "涌",
+/** 穴位 → 线性图标：按所在部位 / 名字意象 / 功效搭配，统一风格且贴合穴位 */
+const ACU_ICON: Record<string, LucideIcon> = {
+  太冲穴: Footprints, // 足背
+  合谷穴: Hand, // 手部虎口
+  膻中穴: Heart, // 胸中，宽胸理气
+  内关穴: HeartPulse, // 宁心调心
+  神门穴: MoonStar, // 安神助眠
+  三阴交: Footprints, // 小腿内侧
+  足三里: Footprints, // 小腿外侧
+  风池穴: Wind, // 疏风解表
+  太阳穴: Sun, // 头部两侧，名字意象
+  百会穴: Brain, // 头顶，醒脑安神
+  期门穴: Activity, // 胸胁，疏肝理气
+  涌泉穴: Droplets, // 足底，涌泉意象
 };
 
-/** 统一渲染穴位图标：圆形淡墨底 + 书法首字 */
+/** 统一渲染穴位图标（无映射时回退 emoji） */
 function AcuIcon({
   name,
+  fallback,
   className,
 }: {
   name: string;
+  fallback?: string;
   className?: string;
 }) {
-  const ch = ACU_CHAR[name] ?? name[0] ?? "穴";
-  return (
-    <span
-      className={cn(
-        "flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 font-brush text-4xl leading-none text-primary",
-        className,
-      )}
-    >
-      {ch}
-    </span>
-  );
+  const Icon = ACU_ICON[name];
+  if (Icon) return <Icon className={className} strokeWidth={1.5} />;
+  return <span className="text-2xl">{fallback ?? "📍"}</span>;
 }
 
 const CATEGORIES = [
@@ -136,21 +142,11 @@ export function AcupointGrid({
               p.name === initialAcupoint && "border-primary ring-1 ring-primary/30",
             )}
           >
-            {/* 图区：真实定位图小尺寸圆角缩略 + 柔和边框；无图时回退书法首字 */}
-            <div className="flex h-28 items-center justify-center border-b border-border/60 bg-secondary/35">
-              {p.image ? (
-                <span className="overflow-hidden rounded-xl border border-primary/15 bg-white p-1 shadow-sm">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={p.image}
-                    alt={`${p.name}定位图`}
-                    loading="lazy"
-                    className="h-20 w-20 rounded-lg object-cover"
-                  />
-                </span>
-              ) : (
-                <AcuIcon name={p.name} />
-              )}
+            {/* 图区：统一线性图标圆标，贴合穴位且风格一致 */}
+            <div className="flex h-24 items-center justify-center border-b border-border/60 bg-secondary/35">
+              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <AcuIcon name={p.name} fallback={p.icon} className="h-7 w-7" />
+              </span>
             </div>
             <div className="flex flex-1 flex-col p-4">
               <p className="font-semibold text-ink">{p.name}</p>
@@ -177,6 +173,7 @@ export function AcupointGrid({
         title={
           detail ? (
             <span className="flex items-center gap-2">
+              <AcuIcon name={detail.name} fallback={detail.icon} className="h-6 w-6 text-primary" />
               {detail.name}
               {detail.tag && (
                 <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-normal text-primary">
