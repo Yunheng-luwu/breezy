@@ -136,9 +136,21 @@ export function AcupointGrid({
               p.name === initialAcupoint && "border-primary ring-1 ring-primary/30",
             )}
           >
-            {/* 图区：圆形淡墨底 + 书法首字 */}
-            <div className="flex h-24 items-center justify-center border-b border-border/60 bg-secondary/35">
-              <AcuIcon name={p.name} />
+            {/* 图区：真实定位图小尺寸圆角缩略 + 柔和边框；无图时回退书法首字 */}
+            <div className="flex h-28 items-center justify-center border-b border-border/60 bg-secondary/35">
+              {p.image ? (
+                <span className="overflow-hidden rounded-xl border border-primary/15 bg-white p-1 shadow-sm">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={p.image}
+                    alt={`${p.name}定位图`}
+                    loading="lazy"
+                    className="h-20 w-20 rounded-lg object-cover"
+                  />
+                </span>
+              ) : (
+                <AcuIcon name={p.name} />
+              )}
             </div>
             <div className="flex flex-1 flex-col p-4">
               <p className="font-semibold text-ink">{p.name}</p>
@@ -165,7 +177,6 @@ export function AcupointGrid({
         title={
           detail ? (
             <span className="flex items-center gap-2">
-              <AcuIcon name={detail.name} className="!h-8 !w-8 !text-2xl" />
               {detail.name}
               {detail.tag && (
                 <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-normal text-primary">
