@@ -107,6 +107,8 @@ function AtlasPanel({
   soups,
   initialTab = "herb",
   initialSoupIndex,
+  initialHerbIndex,
+  initialFoodName,
 }: {
   herbs: Herb[];
   foodLib: Record<string, AtlasFood>;
@@ -114,9 +116,37 @@ function AtlasPanel({
   initialTab?: TabKey;
   /** 直接打开第 N 款药膳的详情 */
   initialSoupIndex?: number;
+  /** 直接打开第 N 味中药的详情 */
+  initialHerbIndex?: number;
+  /** 直接打开某味茶饮 / 食材的详情 */
+  initialFoodName?: string;
 }) {
   const [tab, setTab] = useState<TabKey>(initialTab);
   const [detail, setDetail] = useState<Detail | null>(() => {
+    if (initialHerbIndex != null) {
+      const h = herbs[initialHerbIndex];
+      if (h) {
+        return {
+          kind: "herb",
+          data: h,
+          emoji: h.emoji || "🌿",
+          img: herbImg(initialHerbIndex),
+          tag: h.effect,
+        };
+      }
+    }
+    if (initialFoodName) {
+      const f = foodLib[initialFoodName];
+      if (f) {
+        return {
+          kind: "food",
+          data: f,
+          name: initialFoodName,
+          img: foodImg(Object.keys(foodLib).indexOf(initialFoodName)),
+          tag: f.tag,
+        };
+      }
+    }
     const s = initialSoupIndex != null ? soups[initialSoupIndex] : undefined;
     if (!s) return null;
     return {
@@ -446,7 +476,7 @@ export function HerbAtlas({
   );
 }
 
-/** 饮食页：家常药膳精选（中药图鉴样式：一排图片 + 右侧查看全部） */
+/** 饮食页：本草图鉴精选（中药 / 药膳 / 茶饮 / 膳食 各取一两款，一排图片 + 查看全部） */
 export function SoupAtlasSection({
   herbs,
   foodLib,
@@ -457,8 +487,70 @@ export function SoupAtlasSection({
   soups: AtlasSoup[];
 }) {
   const [open, setOpen] = useState(false);
-  const [index, setIndex] = useState<number | null>(null);
-  const preview = soups.slice(0, 8);
+  const [pick, setPick] = useState<{
+    tab: TabKey;
+    herbIndex?: number;
+    soupIndex?: number;
+    foodName?: string;
+  } | null>(null);
+
+  const foodNames = Object.keys(foodLib);
+  const teaNames = foodNames.slice(TEA_RANGE.from, TEA_RANGE.to);
+  // 膳食：主食粥饭分组的前两款
+  const dishNames = foodNames.slice(FOOD_GROUPS[0].from, FOOD_GROUPS[0].from + 2);
+
+  interface PreviewItem {
+    key: string;
+    name: string;
+    tag: string;
+    img: string;
+    emoji: string;
+    tab: TabKey;
+    herbIndex?: number;
+    soupIndex?: number;
+    foodName?: string;
+  }
+
+  // 四大板块各取 2 款，保证精选区覆盖全部类型
+  const preview: PreviewItem[] = [
+    ...herbs.slice(0, 2).map((h, i) => ({
+      key: `herb-${h.name}`,
+      name: h.name,
+      tag: h.effect,
+      img: herbImg(i),
+      emoji: h.emoji || "🌿",
+      tab: "herb" as TabKey,
+      herbIndex: i,
+    })),
+    ...soups.slice(0, 2).map((s, i) => ({
+      key: `soup-${s.name}`,
+      name: s.name,
+      tag: soupTag(s.effect),
+      img: soupImg(i),
+      emoji: "🍲",
+      tab: "soup" as TabKey,
+      soupIndex: i,
+    })),
+    ...teaNames.slice(0, 2).map((name) => ({
+      key: `tea-${name}`,
+      name,
+      tag: foodLib[name].tag,
+      img: foodImg(foodNames.indexOf(name)),
+      emoji: foodLib[name].emoji,
+      tab: "tea" as TabKey,
+      foodName: name,
+    })),
+    ...dishNames.map((name) => ({
+      key: `dish-${name}`,
+      name,
+      tag: foodLib[name].tag,
+      img: foodImg(foodNames.indexOf(name)),
+      emoji: foodLib[name].emoji,
+      tab: "dish" as TabKey,
+      foodName: name,
+    })),
+  ];
+
   if (!preview.length) return null;
   // 列数跟随实际数量，避免最后一排右侧留空
   const colsCls =
@@ -472,19 +564,19 @@ export function SoupAtlasSection({
     <>
       <div className="mb-4 flex items-center justify-between">
         <div>
-          <h2 className="font-brush text-2xl font-bold text-ink">家常药膳 · 汤粥炖补</h2>
+          <h2 className="font-brush text-2xl font-bold text-ink">本草图鉴</h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            汤品 · 粥膳 · 炖补 · 饮品，点开看材料与做法
+            中药 · 药膳 · 茶饮 · 膳食，点开看材料与做法
           </p>
         </div>
         <div className="flex items-center gap-2">
           <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs text-primary">
-            精选 {preview.length} 款
+            涵盖四大板块
           </span>
           <button
             type="button"
             onClick={() => {
-              setIndex(null);
+              setPick(null);
               setOpen(true);
             }}
             className="text-sm text-primary hover:underline"
@@ -494,24 +586,29 @@ export function SoupAtlasSection({
         </div>
       </div>
       <div className={cn("grid grid-cols-2 gap-3 sm:grid-cols-3", colsCls)}>
-        {preview.map((s, i) => (
+        {preview.map((p) => (
           <button
-            key={s.name}
+            key={p.key}
             type="button"
             onClick={() => {
-              setIndex(i);
+              setPick({
+                tab: p.tab,
+                herbIndex: p.herbIndex,
+                soupIndex: p.soupIndex,
+                foodName: p.foodName,
+              });
               setOpen(true);
             }}
             className="group text-center"
           >
             <AtlasImg
-              src={soupImg(i)}
-              emoji="🍲"
-              alt={s.name}
+              src={p.img}
+              emoji={p.emoji}
+              alt={p.name}
               className="aspect-square w-full rounded-lg border border-primary/15 transition-transform duration-300 group-hover:scale-[1.03]"
             />
-            <p className="mt-1 truncate text-sm font-medium text-ink">{s.name}</p>
-            <p className="truncate text-xs text-muted-foreground">{soupTag(s.effect)}</p>
+            <p className="mt-1 truncate text-sm font-medium text-ink">{p.name}</p>
+            <p className="truncate text-xs text-muted-foreground">{p.tag}</p>
           </button>
         ))}
       </div>
@@ -520,12 +617,14 @@ export function SoupAtlasSection({
           日常调理以「药食同源」为原则，适量为宜；体质特殊或正在服药者，请先咨询医师。
         </p>
         <AtlasPanel
-          key={index ?? "all"}
+          key={pick ? `${pick.tab}-${pick.herbIndex ?? pick.soupIndex ?? pick.foodName}` : "all"}
           herbs={herbs}
           foodLib={foodLib}
           soups={soups}
-          initialTab="soup"
-          initialSoupIndex={index ?? undefined}
+          initialTab={pick?.tab ?? "herb"}
+          initialSoupIndex={pick?.soupIndex}
+          initialHerbIndex={pick?.herbIndex}
+          initialFoodName={pick?.foodName}
         />
       </Modal>
     </>
