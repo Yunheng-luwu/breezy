@@ -552,6 +552,13 @@ export function SoupAtlasSection({
   ];
 
   if (!preview.length) return null;
+  // 四大板块用不同的淡雅底色区分：中药青、药膳朱、茶饮赭、膳食米
+  const TAB_TINT: Record<TabKey, string> = {
+    herb: "bg-jade/[0.08] border-jade/20",
+    soup: "bg-primary/[0.07] border-primary/20",
+    tea: "bg-cinnabar/[0.06] border-cinnabar/20",
+    dish: "bg-secondary/70 border-border",
+  };
   // 列数跟随实际数量，避免最后一排右侧留空
   const colsCls =
     preview.length <= 4
@@ -599,13 +606,16 @@ export function SoupAtlasSection({
               });
               setOpen(true);
             }}
-            className="group text-center"
+            className={cn(
+              "group rounded-xl border p-2 text-center transition-colors",
+              TAB_TINT[p.tab],
+            )}
           >
             <AtlasImg
               src={p.img}
               emoji={p.emoji}
               alt={p.name}
-              className="aspect-square w-full rounded-lg border border-primary/15 transition-transform duration-300 group-hover:scale-[1.03]"
+              className="aspect-square w-full rounded-lg transition-transform duration-300 group-hover:scale-[1.03]"
             />
             <p className="mt-1 truncate text-sm font-medium text-ink">{p.name}</p>
             <p className="truncate text-xs text-muted-foreground">{p.tag}</p>
