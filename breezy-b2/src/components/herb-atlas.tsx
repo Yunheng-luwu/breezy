@@ -559,6 +559,11 @@ export function SoupAtlasSection({
     tea: "bg-cinnabar/[0.06] border-cinnabar/20",
     dish: "bg-secondary/70 border-border",
   };
+  // 同类型共享一块背景：按 tab 分组，组内卡片不再各自着色
+  const tabOrder: TabKey[] = ["soup", "dish", "tea", "herb"];
+  const groups = tabOrder
+    .map((tab) => ({ tab, items: preview.filter((p) => p.tab === tab) }))
+    .filter((g) => g.items.length > 0);
   // 列数跟随实际数量，避免最后一排右侧留空
   const colsCls =
     preview.length <= 4
@@ -593,34 +598,50 @@ export function SoupAtlasSection({
         </div>
       </div>
       <div className={cn("grid grid-cols-2 gap-3 sm:grid-cols-3", colsCls)}>
-        {preview.map((p) => (
-          <button
-            key={p.key}
-            type="button"
-            onClick={() => {
-              setPick({
-                tab: p.tab,
-                herbIndex: p.herbIndex,
-                soupIndex: p.soupIndex,
-                foodName: p.foodName,
-              });
-              setOpen(true);
-            }}
-            className={cn(
-              "group rounded-xl border p-2 text-center transition-colors",
-              TAB_TINT[p.tab],
-            )}
-          >
-            <AtlasImg
-              src={p.img}
-              emoji={p.emoji}
-              alt={p.name}
-              className="aspect-square w-full rounded-lg transition-transform duration-300 group-hover:scale-[1.03]"
-            />
-            <p className="mt-1 truncate text-sm font-medium text-ink">{p.name}</p>
-            <p className="truncate text-xs text-muted-foreground">{p.tag}</p>
-          </button>
-        ))}
+        {groups.map((g) => {
+          const span = g.items.length;
+          const spanCls = span >= 2 ? "col-span-2" : "col-span-1";
+          const innerCols =
+            span <= 1 ? "grid-cols-1" : span === 2 ? "grid-cols-2" : "grid-cols-3";
+          return (
+            <div
+              key={g.tab}
+              className={cn(
+                "rounded-xl border p-2 transition-colors",
+                TAB_TINT[g.tab],
+                spanCls,
+              )}
+            >
+              <div className={cn("grid gap-2", innerCols)}>
+                {g.items.map((p) => (
+                  <button
+                    key={p.key}
+                    type="button"
+                    onClick={() => {
+                      setPick({
+                        tab: p.tab,
+                        herbIndex: p.herbIndex,
+                        soupIndex: p.soupIndex,
+                        foodName: p.foodName,
+                      });
+                      setOpen(true);
+                    }}
+                    className="group rounded-lg p-1 text-center transition-colors hover:bg-white/50"
+                  >
+                    <AtlasImg
+                      src={p.img}
+                      emoji={p.emoji}
+                      alt={p.name}
+                      className="aspect-square w-full rounded-lg transition-transform duration-300 group-hover:scale-[1.03]"
+                    />
+                    <p className="mt-1 truncate text-sm font-medium text-ink">{p.name}</p>
+                    <p className="truncate text-xs text-muted-foreground">{p.tag}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        })}
       </div>
       <Modal open={open} onClose={() => setOpen(false)} title="本草图鉴" wide>
         <p className="mb-4 text-sm text-muted-foreground">
