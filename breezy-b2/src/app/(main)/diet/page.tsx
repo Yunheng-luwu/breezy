@@ -1,5 +1,5 @@
 import { headers, cookies } from "next/headers";
-import { DietBoard, DietItemGrid } from "@/components/diet-board";
+import { DietBoard, DietFocusRow, DietItemGrid } from "@/components/diet-board";
 import { SoupAtlasSection } from "@/components/herb-atlas";
 import { PageHero } from "@/components/page-hero";
 import { bannerSets } from "@/lib/data/banners";
@@ -85,18 +85,10 @@ export default async function DietPage() {
         subtitle="药食同源 · 顺时而食 · 疏肝养胃"
       />
 
-      <DietBoard
+      {/* 今日侧重 + 今日饮食原则 */}
+      <DietFocusRow
         principles={recommend.principles}
         initialPrinciple={principle}
-        goodFoods={goodFoods}
-        badFoods={badFoods}
-        foodLib={foodLib}
-        recipePool={recipePool}
-        initialRecipes={recipes}
-        soups={soups}
-        termFood={getTermFood(now)}
-        favNames={favNames}
-        focusKeywords={focus.keywords}
         focusBlock={
           <div>
             <p className="text-xs font-medium text-primary">
@@ -120,6 +112,18 @@ export default async function DietPage() {
 
       {/* 养生食谱视频专区 */}
       <RecipeVideoSection />
+
+      <DietBoard
+        goodFoods={goodFoods}
+        badFoods={badFoods}
+        foodLib={foodLib}
+        recipePool={recipePool}
+        initialRecipes={recipes}
+        soups={soups}
+        termFood={getTermFood(now)}
+        favNames={favNames}
+        focusKeywords={focus.keywords}
+      />
 
       {/* 家常药膳 · 图鉴精选（一排图片 + 查看全部） */}
       <SoupAtlasSection herbs={herbs} foodLib={foodLib} soups={soups} />

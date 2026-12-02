@@ -150,9 +150,47 @@ export function DietItemGrid({
     </>
   );
 }
-export function DietBoard({
+/** 今日侧重 + 今日饮食原则：可独立放在视频区上方 */
+export function DietFocusRow({
   principles,
   initialPrinciple,
+  focusBlock,
+}: {
+  principles: string[];
+  initialPrinciple: string;
+  focusBlock?: ReactNode;
+}) {
+  const [principle, setPrinciple] = useState(initialPrinciple);
+
+  const shufflePrinciple = () => {
+    const candidates = principles.filter((p) => p !== principle);
+    if (candidates.length) {
+      setPrinciple(candidates[Math.floor(Math.random() * candidates.length)]);
+    }
+  };
+
+  return (
+    <div className="grid gap-6 md:grid-cols-2">
+      {focusBlock && <div className="min-w-0">{focusBlock}</div>}
+      <div className="min-w-0">
+        <span className="text-xs font-medium text-primary">今日饮食原则</span>
+        <p className="mt-2 font-brush text-xl leading-relaxed text-ink">{principle}</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          原则每日轮换；「今日优先」按你的记录与天气计算
+        </p>
+        <button
+          type="button"
+          onClick={shufflePrinciple}
+          className="mt-2 inline-flex items-center gap-1 text-xs text-primary hover:underline"
+        >
+          🍵 换一批
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function DietBoard({
   goodFoods,
   badFoods,
   foodLib,
@@ -162,10 +200,7 @@ export function DietBoard({
   termFood,
   favNames,
   focusKeywords = [],
-  focusBlock,
 }: {
-  principles: string[];
-  initialPrinciple: string;
   goodFoods: Record<string, string[]>;
   badFoods: Record<string, string[]>;
   foodLib: Record<string, FoodInfo>;
@@ -175,10 +210,7 @@ export function DietBoard({
   termFood: TermInfo | null;
   favNames: string[];
   focusKeywords?: string[];
-  /** 左侧「今日侧重」内容，与右侧饮食原则并排展示 */
-  focusBlock?: ReactNode;
 }) {
-  const [principle, setPrinciple] = useState(initialPrinciple);
   const [recipes, setRecipes] = useState<Recipe[]>(initialRecipes);
   const [food, setFood] = useState<{ name: string; info: FoodInfo } | null>(null);
   const [soup, setSoup] = useState<DietItem | null>(null);
@@ -187,11 +219,6 @@ export function DietBoard({
   const favSet = new Set(favNames);
 
   const shuffle = () => {
-    // 轮换饮食原则（避免与当前相同）
-    const candidates = principles.filter((p) => p !== principle);
-    if (candidates.length) {
-      setPrinciple(candidates[Math.floor(Math.random() * candidates.length)]);
-    }
     // 换一批食谱：每餐从池中随机换一道不同的
     setRecipes((cur) =>
       cur.map((r) => {
@@ -253,25 +280,6 @@ export function DietBoard({
 
   return (
     <>
-      {/* 今日侧重 + 今日饮食原则：左右并排，不加外边框 */}
-      <div className="grid gap-6 md:grid-cols-2">
-        {focusBlock && <div className="min-w-0">{focusBlock}</div>}
-        <div className="min-w-0">
-          <span className="text-xs font-medium text-primary">今日饮食原则</span>
-          <p className="mt-2 font-brush text-xl leading-relaxed text-ink">{principle}</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            原则每日轮换；「今日优先」按你的记录与天气计算
-          </p>
-          <button
-            type="button"
-            onClick={shuffle}
-            className="mt-2 inline-flex items-center gap-1 text-xs text-primary hover:underline"
-          >
-            🍵 换一批
-          </button>
-        </div>
-      </div>
-
       {/* 红黑榜 */}
       <div className="grid gap-4 md:grid-cols-2">
         <div className="rounded-xl border border-jade/40 bg-jade/5 p-4">
