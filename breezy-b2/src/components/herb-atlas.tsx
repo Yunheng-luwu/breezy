@@ -511,17 +511,8 @@ export function SoupAtlasSection({
     foodName?: string;
   }
 
-  // 四大板块各取 2 款，保证精选区覆盖全部类型
+  // 精选配比：药膳 2、膳食 2、茶饮 1、中药 1，四类都有且主次分明
   const preview: PreviewItem[] = [
-    ...herbs.slice(0, 2).map((h, i) => ({
-      key: `herb-${h.name}`,
-      name: h.name,
-      tag: h.effect,
-      img: herbImg(i),
-      emoji: h.emoji || "🌿",
-      tab: "herb" as TabKey,
-      herbIndex: i,
-    })),
     ...soups.slice(0, 2).map((s, i) => ({
       key: `soup-${s.name}`,
       name: s.name,
@@ -531,15 +522,6 @@ export function SoupAtlasSection({
       tab: "soup" as TabKey,
       soupIndex: i,
     })),
-    ...teaNames.slice(0, 2).map((name) => ({
-      key: `tea-${name}`,
-      name,
-      tag: foodLib[name].tag,
-      img: foodImg(foodNames.indexOf(name)),
-      emoji: foodLib[name].emoji,
-      tab: "tea" as TabKey,
-      foodName: name,
-    })),
     ...dishNames.map((name) => ({
       key: `dish-${name}`,
       name,
@@ -548,6 +530,24 @@ export function SoupAtlasSection({
       emoji: foodLib[name].emoji,
       tab: "dish" as TabKey,
       foodName: name,
+    })),
+    ...teaNames.slice(0, 1).map((name) => ({
+      key: `tea-${name}`,
+      name,
+      tag: foodLib[name].tag,
+      img: foodImg(foodNames.indexOf(name)),
+      emoji: foodLib[name].emoji,
+      tab: "tea" as TabKey,
+      foodName: name,
+    })),
+    ...herbs.slice(0, 1).map((h, i) => ({
+      key: `herb-${h.name}`,
+      name: h.name,
+      tag: h.effect,
+      img: herbImg(i),
+      emoji: h.emoji || "🌿",
+      tab: "herb" as TabKey,
+      herbIndex: i,
     })),
   ];
 
