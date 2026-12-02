@@ -37,21 +37,6 @@ const QUICK_PROMPTS = [
   { icon: "🧭", label: "我的体质", text: "我是什么体质？平时要注意什么？" },
 ];
 
-/**
- * 输入框上方的板块跳转块（原首页「快速入口」迁过来）
- * 与侧栏导航一一对应，排除当前所在的 AI 助手
- */
-const MODULE_LINKS = [
-  { href: "/care", label: "居家保健", emoji: "🦶" },
-  { href: "/diet", label: "饮食推荐", emoji: "🍵" },
-  { href: "/clothing", label: "穿衣建议", emoji: "🧥" },
-  { href: "/rhythm", label: "生活节律", emoji: "🌙" },
-  { href: "/practice", label: "功法带练", emoji: "🧘" },
-  { href: "/mood", label: "情绪解压", emoji: "🌬️" },
-  { href: "/record", label: "健康记录", emoji: "📋" },
-  { href: "/profile", label: "个人中心", emoji: "👤" },
-];
-
 const SUGGESTIONS = [
   "最近总胸闷、爱叹气，怎么调理？",
   "今天吃什么比较养肝？",
@@ -551,19 +536,6 @@ export function Chat({ initialText }: { initialText?: string }) {
 
       {/* 输入区 */}
       <form onSubmit={handleSubmit} className="border-t p-4">
-        {/* 板块跳转：点击直达对应功能页 */}
-        <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1 scrollbar-thin">
-          {MODULE_LINKS.map((m) => (
-            <Link
-              key={m.href}
-              href={m.href}
-              className="flex shrink-0 items-center gap-1 rounded-md border bg-accent/40 px-2.5 py-1 text-[11px] text-muted-foreground transition-colors hover:border-primary hover:text-foreground"
-            >
-              <span>{m.emoji}</span>
-              {m.label}
-            </Link>
-          ))}
-        </div>
         {/* 快捷提示词：常驻在输入框上方，点击直接发送 */}
         <div className="relative mb-3 md:px-8">
           <button
