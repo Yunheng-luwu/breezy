@@ -564,13 +564,6 @@ export function SoupAtlasSection({
   const groups = tabOrder
     .map((tab) => ({ tab, items: preview.filter((p) => p.tab === tab) }))
     .filter((g) => g.items.length > 0);
-  // 列数跟随实际数量，避免最后一排右侧留空
-  const colsCls =
-    preview.length <= 4
-      ? "md:grid-cols-4"
-      : preview.length <= 6
-        ? "md:grid-cols-6"
-        : "md:grid-cols-8";
 
   return (
     <>
@@ -597,10 +590,12 @@ export function SoupAtlasSection({
           </button>
         </div>
       </div>
-      <div className={cn("grid grid-cols-2 gap-3 sm:grid-cols-3", colsCls)}>
+      {/* 小屏强制每组独占一行（grid-cols-1），md 断点以上才按列分布 */}
+      <div className={cn("grid gap-3 grid-cols-1 md:grid-cols-6")}>
         {groups.map((g) => {
           const span = g.items.length;
-          const spanCls = span >= 2 ? "col-span-2" : "col-span-1";
+          // 只有 md 及以上断点才跨列；小屏独占一行给足宽度
+          const spanCls = span >= 2 ? "md:col-span-2" : "md:col-span-1";
           const innerCols =
             span <= 1 ? "grid-cols-1" : span === 2 ? "grid-cols-2" : "grid-cols-3";
           return (
