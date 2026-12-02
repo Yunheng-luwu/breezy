@@ -85,9 +85,6 @@ export default async function DietPage() {
         subtitle="药食同源 · 顺时而食 · 疏肝养胃"
       />
 
-      {/* 养生食谱视频专区 */}
-      <RecipeVideoSection />
-
       <DietBoard
         principles={recommend.principles}
         initialPrinciple={principle}
@@ -120,6 +117,9 @@ export default async function DietPage() {
           </div>
         }
       />
+
+      {/* 养生食谱视频专区 */}
+      <RecipeVideoSection />
 
       {/* 家常药膳 · 图鉴精选（一排图片 + 查看全部） */}
       <SoupAtlasSection herbs={herbs} foodLib={foodLib} soups={soups} />
