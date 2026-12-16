@@ -15,6 +15,7 @@ import {
 } from "@/components/profile-extras";
 import { saveChronicAction, saveProfileAction } from "@/lib/actions";
 import { logoutAction } from "@/lib/auth-actions";
+import { ThemePickerButton } from "@/components/theme-center";
 import {
   currentUserId,
   getChronicProfile,
@@ -453,6 +454,23 @@ export default async function ProfilePage({
       {/* 设置 */}
       <section>
         <h2 className="mb-4 text-lg font-semibold">设置</h2>
+
+        {/* 主题外观 */}
+        <Card className="mb-3">
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+            <div>
+              <p className="text-sm font-medium text-ink">主题外观</p>
+              <p className="text-xs text-muted-foreground">
+                8 套配色 · 选中即时生效 · 刷新页面保持
+              </p>
+            </div>
+            <ThemePickerButton
+              label="选择主题"
+              className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+            />
+          </CardContent>
+        </Card>
+
         <Card>
           <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
             <div>

@@ -10,6 +10,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ThemePickerButton } from "@/components/theme-center";
 
 // icon 字符串 → lucide 组件映射（在 Client Component 内部完成）
 const iconMap: Record<string, LucideIcon> = {
@@ -165,12 +166,15 @@ export default function Sidebar({
             顺气舒心 · 慢养日常
           </p>
         )}
-        <Link
-          href="/privacy"
-          className="mt-1 block text-center text-[11px] text-muted-foreground transition-colors hover:text-primary"
-        >
-          隐私说明
-        </Link>
+        <div className="mt-2 flex items-center justify-center gap-4 border-t border-border/60 pt-2">
+          <ThemePickerButton label="主题" className="text-[11px]" />
+          <Link
+            href="/privacy"
+            className="text-[11px] text-muted-foreground transition-colors hover:text-primary"
+          >
+            隐私说明
+          </Link>
+        </div>
 
         {/* 查看头像：放大预览 */}
         {avatarView && user && (
