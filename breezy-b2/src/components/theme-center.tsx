@@ -15,6 +15,7 @@ export function ThemeCenter({
   onClose: () => void;
 }) {
   const { theme, themes, setTheme } = useTheme();
+  const [depth, setDepth] = useState(60);
 
   return (
     <Modal open={open} onClose={onClose} title="主题中心" wide>
@@ -24,8 +25,13 @@ export function ThemeCenter({
 
       {/* 预览效果：全部使用语义类，切换主题时实时变色 */}
       <div className="mb-5 rounded-xl border bg-card/60 p-4">
-        <p className="mb-3 text-xs font-medium text-muted-foreground">预览效果</p>
-        <div className="flex flex-wrap items-center gap-4">
+        <p className="mb-3 text-xs font-medium text-muted-foreground">
+          预览效果 · 拖动滑块调节演示浓度
+        </p>
+        <div
+          className="flex flex-wrap items-center gap-4"
+          style={{ filter: `saturate(${depth}%)` }}
+        >
           <button
             type="button"
             className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm"
@@ -44,12 +50,20 @@ export function ThemeCenter({
           <span className="rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-foreground">
             标记
           </span>
-          <input
-            type="range"
-            defaultValue={60}
-            className="h-1.5 w-32 cursor-pointer accent-primary"
-            aria-label="预览滑块"
-          />
+          <div className="flex items-center gap-2">
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={depth}
+              onChange={(e) => setDepth(Number(e.target.value))}
+              className="h-1.5 w-32 cursor-pointer accent-primary"
+              aria-label="演示浓度"
+            />
+            <span className="w-9 text-xs tabular-nums text-muted-foreground">
+              {depth}%
+            </span>
+          </div>
         </div>
       </div>
 
