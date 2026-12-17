@@ -5,6 +5,7 @@
 """
 import os
 import shutil
+import subprocess
 import tarfile
 import tempfile
 
@@ -15,7 +16,43 @@ PUBLIC = os.path.join(ROOT, "public")
 OUT = os.path.join(ROOT, "breezith-b2.tar.gz")
 
 
+def restore_missing_tracked():
+    """打包前恢复工作区中缺失的 git 跟踪文件，避免漏打包静态资源。
+
+    历史教训：breezy-b2/public/img/banners 等资源曾因工作区磁盘文件
+    意外缺失（git 中一直存在）导致 tar 漏打包、部署后 404。此步骤在
+    打包前自动从 HEAD 补回 breezy-b2/ 下所有缺失的被跟踪文件。
+    """
+    try:
+        r = subprocess.run(
+            ["git", "ls-files", "-d"],
+            cwd=ROOT, capture_output=True, text=True, timeout=30,
+        )
+    except Exception as e:
+        print(f"[git] 跳过缺失文件检查: {e}")
+        return
+    if r.returncode != 0:
+        print(f"[git] 跳过缺失文件检查（非 git 仓库或出错）: {r.stderr.strip()}")
+        return
+    # cwd=breezy-b2，git 输出的是相对 breezy-b2 的缺失文件路径，无需前缀过滤
+    missing = [f for f in r.stdout.splitlines() if f.strip()]
+    if not missing:
+        return
+    print(f"[git] 发现 {len(missing)} 个缺失的跟踪文件，从 HEAD 恢复 ...")
+    for i in range(0, len(missing), 50):
+        chunk = missing[i:i + 50]
+        subprocess.run(
+            ["git", "checkout", "HEAD", "--", *chunk],
+            cwd=ROOT, capture_output=True, text=True, timeout=60,
+        )
+    for f in missing[:10]:
+        print(f"  恢复: {f}")
+    if len(missing) > 10:
+        print(f"  ... 共 {len(missing)} 个")
+
+
 def main():
+    restore_missing_tracked()
     if not os.path.isdir(STANDALONE):
         raise SystemExit("未找到 .next/standalone，请先执行 npm run build")
 
