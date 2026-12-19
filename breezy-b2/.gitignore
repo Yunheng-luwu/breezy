@@ -46,3 +46,9 @@ next-env.d.ts
 
 # 八段锦示范视频（约 83MB，部署时单独上传，不入库）
 /public/anims/
+
+# RAG onnxruntime wasm 运行时（部署时由 tar_deploy.py 从 node_modules 生成，不入库）
+/public/onnx-wasm/
+
+# python 缓存
+__pycache__/

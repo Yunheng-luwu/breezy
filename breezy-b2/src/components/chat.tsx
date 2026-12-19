@@ -12,6 +12,8 @@ import { Send, StopCircle, Sparkles, Plus, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { AgentCards, type AgentCardData } from "@/components/agent-cards";
+import { ToolSteps, type ToolStep } from "@/components/tool-steps";
+import { embedQuery, warmupModel } from "@/lib/rag-client";
 import Link from "next/link";
 import { ChatSidebar } from "@/components/chat-sidebar";
 import { cn } from "@/lib/utils";
@@ -66,6 +68,74 @@ function getMessageSession(m: UIMessage): number | undefined {
   return undefined;
 }
 
+/** 提取本轮 AI 的工具调用步骤（思考过程可视化） */
+function getToolInvocations(m: UIMessage): ToolStep[] {
+  const out: ToolStep[] = [];
+  for (
+    const p of (m.parts ?? []) as Array<{
+      type?: string;
+      toolName?: string;
+      state?: string;
+      toolCallId?: string;
+    }>
+  ) {
+    if (typeof p.type === "string" && p.type.startsWith("tool-") && p.type !== "tool-") {
+      out.push({
+        toolName: p.type.slice(5),
+        state: p.state ?? "",
+        toolCallId: p.toolCallId ?? p.type,
+      });
+    } else if (p.type === "dynamic-tool" && p.toolName) {
+      out.push({
+        toolName: p.toolName,
+        state: p.state ?? "",
+        toolCallId: p.toolCallId ?? p.toolName,
+      });
+    }
+  }
+  return out;
+}
+
+/** 提取 RAG 溯源来源 */
+function getMessageRag(m: UIMessage):
+  | { query?: string; sources: Array<{ source: string; category: string; score: number }> }
+  | undefined {
+  for (const p of (m.parts ?? []) as Array<{ type?: string; data?: unknown }>) {
+    if (p.type === "data-rag") {
+      const d = p.data as
+        | { query?: string; sources?: Array<{ source: string; category: string; score: number }> }
+        | undefined;
+      if (d?.sources?.length) return { query: d.query, sources: d.sources };
+    }
+  }
+  return undefined;
+}
+
+/** 渲染 RAG 来源标签（推理链溯源） */
+function RagSources({
+  rag,
+}: {
+  rag: { sources: Array<{ source: string; category: string; score: number }> };
+}) {
+  return (
+    <div className="mt-2 rounded-lg border border-dashed border-primary/25 bg-primary/[0.03] px-3 py-2">
+      <p className="mb-1 text-[11px] font-medium text-primary/70">📚 参考来源（知识库语义检索）</p>
+      <ul className="flex flex-wrap gap-1.5">
+        {rag.sources.map((s, i) => (
+          <li
+            key={i}
+            className="inline-flex items-center gap-1 rounded-full bg-background/70 px-2 py-0.5 text-[10px] text-muted-foreground"
+            title={`相关度 ${s.score}%`}
+          >
+            <span className="text-foreground/70">{s.source}</span>
+            <span className="text-primary/60">{s.score}%</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** 渲染 AI 正文：把 [板块名](/路径) 形式的链接变成可点击按钮 */
 function RichText({ text }: { text: string }) {
   const re = /\[([^\]\n]{1,24})\]\((\/[a-z][a-z0-9\-/?=&%#]*)\)/gi;
@@ -102,6 +172,7 @@ export function Chat({ initialText }: { initialText?: string }) {
   const ensuringRef = useRef<Promise<number | undefined> | null>(null);
   const [activeQ, setActiveQ] = useState(0);
   const [hoverQ, setHoverQ] = useState<number | null>(null);
+  const [isEmbedding, setIsEmbedding] = useState(false);
 
   const transport = useMemo(
     () =>
@@ -123,7 +194,7 @@ export function Chat({ initialText }: { initialText?: string }) {
     },
   });
 
-  const isLoading = status === "submitted" || status === "streaming";
+  const isLoading = status === "submitted" || status === "streaming" || isEmbedding;
 
   // 会话提问目录（对齐冻结版 buildChatQToc）：每条用户提问一个圆点
   const questions = useMemo(
@@ -226,11 +297,21 @@ export function Chat({ initialText }: { initialText?: string }) {
 
   const submitText = async (text: string) => {
     const t = text.trim();
-    if (!t || isLoading) return;
-    // 每轮显式带上会话 id，保证多轮对话写进同一会话
-    const sid = await ensureSession();
-    sendMessage({ text: t }, { body: sid ? { sessionId: sid } : {} });
+    if (!t || isLoading || isEmbedding) return;
     setInput("");
+    setIsEmbedding(true);
+    try {
+      // 浏览器端算 query 向量（RAG 语义检索）；失败则不带，后端自动降级关键词检索
+      const queryVector = await embedQuery(t);
+      // 每轮显式带上会话 id，保证多轮对话写进同一会话
+      const sid = await ensureSession();
+      const body: Record<string, unknown> = {};
+      if (sid) body.sessionId = sid;
+      if (queryVector?.length) body.queryVector = queryVector;
+      sendMessage({ text: t }, { body });
+    } finally {
+      setIsEmbedding(false);
+    }
   };
 
   // 携带 q（如从情绪页「AI 树洞」跳转）进入时，自动发出第一句，仅一次
@@ -240,6 +321,11 @@ export function Chat({ initialText }: { initialText?: string }) {
     submitText(initialText);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialText, messages.length]);
+
+  // 后台预热 RAG 语义检索模型（浏览器端 WASM），首次发消息时不卡顿
+  useEffect(() => {
+    warmupModel();
+  }, []);
 
   const handleSubmit = (e?: FormEvent) => {
     e?.preventDefault();
@@ -438,7 +524,9 @@ export function Chat({ initialText }: { initialText?: string }) {
           const text = getMessageText(m);
           const cards = m.role === "assistant" ? getMessageCards(m) : [];
           const safety = m.role === "assistant" ? getMessageSafety(m) : undefined;
-          if (!text && cards.length === 0) return null;
+          const toolSteps = m.role === "assistant" ? getToolInvocations(m) : [];
+          const rag = m.role === "assistant" ? getMessageRag(m) : undefined;
+          if (!text && cards.length === 0 && toolSteps.length === 0) return null;
           const isUser = m.role === "user";
           return (
             <div
@@ -462,6 +550,7 @@ export function Chat({ initialText }: { initialText?: string }) {
                     </p>
                   </div>
                 )}
+                {!isUser && toolSteps.length > 0 && <ToolSteps steps={toolSteps} />}
                 {text && (
                   <div
                     className={cn(
@@ -473,6 +562,7 @@ export function Chat({ initialText }: { initialText?: string }) {
                   </div>
                 )}
                 {cards.length > 0 && <AgentCards cards={cards} />}
+                {!isUser && rag && rag.sources.length > 0 && <RagSources rag={rag} />}
               </div>
             </div>
           );

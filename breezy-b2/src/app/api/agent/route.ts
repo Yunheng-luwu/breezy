@@ -17,6 +17,7 @@ import { SYSTEM_PROMPT } from "@/lib/agent/prompt";
 import { detectSafety } from "@/lib/agent/safety";
 import { buildTools, type AgentCard } from "@/lib/agent/tools";
 import { buildAgentContext } from "@/lib/agent/health-context";
+import { searchByVector, searchByKeyword, formatRagContext, type RagHit } from "@/lib/rag";
 import { getSessionUser } from "@/lib/auth";
 import { getClientIp } from "@/lib/weather";
 import {
@@ -165,6 +166,8 @@ export async function POST(req: Request) {
   const body = (await req.json()) as {
     messages?: UIMessage[];
     sessionId?: number;
+    /** 前端用浏览器端模型算出的 query 向量；缺失时后端降级关键词检索 */
+    queryVector?: number[];
   };
   const uiMessages = body.messages ?? [];
   const lastUser = [...uiMessages].reverse().find((m) => m.role === "user");
@@ -204,7 +207,14 @@ export async function POST(req: Request) {
   // 历史里已含本轮 user 消息，去掉最后一条避免重复
   const priorHistory = history.slice(0, -1);
   const agentCtx = await buildAgentContext(user.id);
-  const systemContent = agentCtx ? `${SYSTEM_PROMPT}\n\n${agentCtx}` : SYSTEM_PROMPT;
+
+  // ---- RAG 语义检索：召回相关养生知识，注入 system 作为参考资料 ----
+  // 优先用前端浏览器端算出的 query 向量（真语义检索）；缺失则降级关键词匹配
+  const ragHits: RagHit[] = body.queryVector?.length
+    ? searchByVector(body.queryVector)
+    : searchByKeyword(userText);
+  const ragCtx = formatRagContext(ragHits);
+  const systemContent = [SYSTEM_PROMPT, agentCtx, ragCtx].filter(Boolean).join("\n\n");
 
   const cards: AgentCard[] = [];
   // 穿衣页定位/手动选择的城市（cookie），让 AI 查天气与页面保持一致
@@ -275,6 +285,20 @@ export async function POST(req: Request) {
 
       if (cards.length) {
         writer.write({ type: "data-cards", data: { cards } });
+      }
+      // RAG 溯源：把本轮召回的知识来源下发给前端展示（推理链可解释性）
+      if (ragHits.length) {
+        writer.write({
+          type: "data-rag",
+          data: {
+            query: userText.slice(0, 60),
+            sources: ragHits.map((h) => ({
+              source: h.source,
+              category: h.category,
+              score: Math.round(h.score * 100),
+            })),
+          },
+        });
       }
       writer.write({ type: "data-session", data: { sessionId: session.id } });
 
