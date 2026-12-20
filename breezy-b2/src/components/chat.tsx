@@ -213,14 +213,10 @@ export function Chat({ initialText }: { initialText?: string }) {
 
   const { messages, sendMessage, status, stop, error, setMessages } = useChat({
     transport,
-    // 直接从流式数据段捕获会话 id：比遍历消息更可靠，保证多轮对话写进同一会话
-    onData: (part: unknown) => {
-      const p = part as { type?: string; data?: { sessionId?: number } };
-      if (p?.type === "data-session" && p.data?.sessionId) {
-        const sid = p.data.sessionId;
-        setSessionId((prev) => (prev === sid ? prev : sid));
-      }
-    },
+    // 长回答/多工具调用时，流式消息更新批处理（100ms），缓解 React #185 最大更新深度超限
+    experimental_throttle: 100,
+    // 会话 id 统一由下方 messages 变更 effect 提取（data-session 到达即设，带 prev 守卫），
+    // 不再在每个 data 片段的 onData 回调里 setState，减少流式期间的高频回调开销
   });
 
   const isLoading = status === "submitted" || status === "streaming" || isEmbedding;

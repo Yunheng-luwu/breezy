@@ -30,3 +30,6 @@ public/ai-models/
 
 # 备案相关素材（含个人备案信息，部署时单独添加，不入库）
 public/img/beian-ps.png
+
+# 临时构建/备份目录（不入库）
+.tmp-tech/
