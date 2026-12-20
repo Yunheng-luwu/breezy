@@ -2,7 +2,7 @@
  * 服务端读取查询（Server Component 用）
  * 所有函数都基于当前登录用户；未登录时 userId=0，查询结果为空
  */
-import { query, queryOne } from "@/lib/db";
+import { query, queryOne, execute } from "@/lib/db";
 import { getSessionUser, GUEST_USER_ID } from "@/lib/auth";
 
 export interface UserRow {
@@ -374,4 +374,282 @@ export async function getDashboard(userId: number) {
     favCount,
     favList,
   };
+}
+
+/* ===================== AI 调养周报 ===================== */
+
+export interface WeeklySource {
+  source: string;
+  category: string;
+  score: number;
+}
+
+export interface WeeklyComparison {
+  improved: string[];
+  watchOut: string[];
+}
+
+export interface WeeklyReport {
+  id: number;
+  weekStart: string;
+  content: string;
+  sources: WeeklySource[];
+  comparison: WeeklyComparison;
+  moodTop: string | null;
+  moodDays: number;
+  practiceCount: number;
+  symptomCount: number;
+  sleepDays: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WeeklyDataStats {
+  moodTop: string | null;
+  moodDays: number;
+  practiceCount: number;
+  symptomCount: number;
+  sleepDays: number;
+  hasAny: boolean;
+}
+
+function fmtDate(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+    d.getDate(),
+  ).padStart(2, "0")}`;
+}
+
+/** 给定 YYYY-MM-DD，返回该周周一的 YYYY-MM-DD（周一为一周起点） */
+export function getMondayOf(dateStr: string): string {
+  const d = new Date(`${dateStr}T00:00:00`);
+  const day = d.getDay(); // 0=周日
+  const diff = day === 0 ? -6 : 1 - day;
+  d.setDate(d.getDate() + diff);
+  return fmtDate(d);
+}
+
+/** 日期加减天数，返回 YYYY-MM-DD */
+export function shiftDate(dateStr: string, days: number): string {
+  const d = new Date(`${dateStr}T00:00:00`);
+  d.setDate(d.getDate() + days);
+  return fmtDate(d);
+}
+
+function parseJson<T>(raw: unknown, fallback: T): T {
+  if (raw == null) return fallback;
+  // mysql2 默认会把 JSON 列自动解析成 JS 对象/数组，直接返回即可；
+  // 若仍是字符串（如 dateStrings/typeCast 配置差异），再走 JSON.parse
+  if (typeof raw === "object") return raw as T;
+  if (typeof raw !== "string") return fallback;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+/** 统计某周（weekStart~weekEnd，含两端）的真实数据快照 */
+export async function getWeeklyDataStats(
+  userId: number,
+  weekStart: string,
+  weekEnd: string,
+): Promise<WeeklyDataStats> {
+  if (!userId)
+    return { moodTop: null, moodDays: 0, practiceCount: 0, symptomCount: 0, sleepDays: 0, hasAny: false };
+  const [moodTopRow, moodDaysRow, practiceRow, symptomRow, sleepRow] = await Promise.all([
+    queryOne<{ mood: string }>(
+      `SELECT mood FROM mood_checkins
+        WHERE user_id=? AND DATE(created_at) BETWEEN ? AND ?
+        GROUP BY mood ORDER BY COUNT(*) DESC LIMIT 1`,
+      [userId, weekStart, weekEnd],
+    ),
+    queryOne<{ c: number }>(
+      `SELECT COUNT(DISTINCT DATE(created_at)) AS c FROM mood_checkins
+        WHERE user_id=? AND DATE(created_at) BETWEEN ? AND ?`,
+      [userId, weekStart, weekEnd],
+    ),
+    queryOne<{ c: number }>(
+      `SELECT COUNT(*) AS c FROM practice_scores
+        WHERE user_id=? AND DATE(created_at) BETWEEN ? AND ?`,
+      [userId, weekStart, weekEnd],
+    ),
+    queryOne<{ c: number }>(
+      `SELECT COUNT(*) AS c FROM symptoms
+        WHERE user_id=? AND DATE(created_at) BETWEEN ? AND ?`,
+      [userId, weekStart, weekEnd],
+    ),
+    queryOne<{ c: number }>(
+      `SELECT COUNT(*) AS c FROM sleep_checkins
+        WHERE user_id=? AND checkin_date BETWEEN ? AND ?`,
+      [userId, weekStart, weekEnd],
+    ),
+  ]);
+  const moodDays = Number(moodDaysRow?.c ?? 0);
+  const practiceCount = Number(practiceRow?.c ?? 0);
+  const symptomCount = Number(symptomRow?.c ?? 0);
+  const sleepDays = Number(sleepRow?.c ?? 0);
+  return {
+    moodTop: moodTopRow?.mood ?? null,
+    moodDays,
+    practiceCount,
+    symptomCount,
+    sleepDays,
+    hasAny: moodDays + practiceCount + symptomCount + sleepDays > 0,
+  };
+}
+
+const CREATE_WEEKLY_TABLE = `CREATE TABLE IF NOT EXISTS weekly_reports (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id BIGINT UNSIGNED NOT NULL,
+  week_start DATE NOT NULL,
+  content LONGTEXT NOT NULL,
+  sources JSON NULL,
+  comparison JSON NULL,
+  mood_top VARCHAR(20) NULL,
+  mood_days INT NOT NULL DEFAULT 0,
+  practice_count INT NOT NULL DEFAULT 0,
+  symptom_count INT NOT NULL DEFAULT 0,
+  sleep_days INT NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_user_week (user_id, week_start),
+  KEY idx_user_time (user_id, week_start),
+  CONSTRAINT fk_weekly_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+
+let weeklyTableEnsured = false;
+/** 首次访问周报时幂等建表（IF NOT EXISTS），失败仅告警不阻断请求 */
+async function ensureWeeklyTable(): Promise<void> {
+  if (weeklyTableEnsured) return;
+  try {
+    await execute(CREATE_WEEKLY_TABLE, []);
+    weeklyTableEnsured = true;
+  } catch (e) {
+    console.warn("[weekly] 建表失败:", e instanceof Error ? e.message : String(e));
+  }
+}
+
+/** 读取某周周报（无则 null） */
+export async function getWeeklyReport(
+  userId: number,
+  weekStart: string,
+): Promise<WeeklyReport | null> {
+  if (!userId) return null;
+  await ensureWeeklyTable();
+  const row = await queryOne<{
+    id: number;
+    week_start: string;
+    content: string;
+    sources: string | null;
+    comparison: string | null;
+    mood_top: string | null;
+    mood_days: number;
+    practice_count: number;
+    symptom_count: number;
+    sleep_days: number;
+    created_at: string;
+    updated_at: string;
+  }>(
+    `SELECT id, week_start, content, sources, comparison, mood_top, mood_days,
+            practice_count, symptom_count, sleep_days, created_at, updated_at
+       FROM weekly_reports WHERE user_id=? AND week_start=?`,
+    [userId, weekStart],
+  );
+  if (!row) return null;
+  return {
+    id: row.id,
+    weekStart: row.week_start,
+    content: row.content,
+    sources: parseJson<WeeklySource[]>(row.sources, []),
+    comparison: parseJson<WeeklyComparison>(row.comparison, { improved: [], watchOut: [] }),
+    moodTop: row.mood_top,
+    moodDays: Number(row.mood_days),
+    practiceCount: Number(row.practice_count),
+    symptomCount: Number(row.symptom_count),
+    sleepDays: Number(row.sleep_days),
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at),
+  };
+}
+
+/** 历史周报列表（按周降序，最近 limit 周的摘要，用于对照切换） */
+export async function listWeeklyReports(
+  userId: number,
+  limit = 12,
+): Promise<
+  Array<{
+    weekStart: string;
+    moodTop: string | null;
+    moodDays: number;
+    practiceCount: number;
+    symptomCount: number;
+    sleepDays: number;
+    createdAt: string;
+  }>
+> {
+  if (!userId) return [];
+  const rows = await query<{
+    week_start: string;
+    mood_top: string | null;
+    mood_days: number;
+    practice_count: number;
+    symptom_count: number;
+    sleep_days: number;
+    created_at: string;
+  }>(
+    `SELECT week_start, mood_top, mood_days, practice_count, symptom_count, sleep_days, created_at
+       FROM weekly_reports WHERE user_id=? ORDER BY week_start DESC LIMIT ?`,
+    [userId, limit],
+  );
+  return rows.map((r) => ({
+    weekStart: r.week_start,
+    moodTop: r.mood_top,
+    moodDays: Number(r.mood_days),
+    practiceCount: Number(r.practice_count),
+    symptomCount: Number(r.symptom_count),
+    sleepDays: Number(r.sleep_days),
+    createdAt: String(r.created_at),
+  }));
+}
+
+/** 写入/覆盖某周周报（同一周重新生成走 ON DUPLICATE KEY UPDATE） */
+export async function upsertWeeklyReport(
+  userId: number,
+  weekStart: string,
+  data: {
+    content: string;
+    sources: WeeklySource[];
+    comparison: WeeklyComparison;
+    moodTop: string | null;
+    moodDays: number;
+    practiceCount: number;
+    symptomCount: number;
+    sleepDays: number;
+  },
+): Promise<void> {
+  if (!userId) return;
+  await execute(
+    `INSERT INTO weekly_reports
+       (user_id, week_start, content, sources, comparison, mood_top, mood_days,
+        practice_count, symptom_count, sleep_days)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE
+       content=VALUES(content), sources=VALUES(sources), comparison=VALUES(comparison),
+       mood_top=VALUES(mood_top), mood_days=VALUES(mood_days),
+       practice_count=VALUES(practice_count), symptom_count=VALUES(symptom_count),
+       sleep_days=VALUES(sleep_days)`,
+    [
+      userId,
+      weekStart,
+      data.content,
+      JSON.stringify(data.sources),
+      JSON.stringify(data.comparison),
+      data.moodTop,
+      data.moodDays,
+      data.practiceCount,
+      data.symptomCount,
+      data.sleepDays,
+    ],
+  );
 }

@@ -5,6 +5,7 @@ import { ConstitutionTest } from "@/components/constitution-test";
 import { PageHero } from "@/components/page-hero";
 import { bannerSets } from "@/lib/data/banners";
 import { StatsPanel } from "@/components/stats-panel";
+import { WeeklyEntryCard } from "@/components/weekly-entry-card";
 import { IdentityAvatar } from "@/components/identity-avatar";
 import {
   ChangePasswordForm,
@@ -123,6 +124,9 @@ export default async function ProfilePage({
         favList={dashboard.favList}
         moods={dashboard.moods}
       />
+
+      {/* 调养周报入口 */}
+      <WeeklyEntryCard />
 
       {/* 情绪自评（PHQ-9 / GAD-7） */}
       <section id="assessment" className="scroll-mt-24">

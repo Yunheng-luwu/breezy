@@ -275,3 +275,26 @@ CREATE TABLE IF NOT EXISTS feedback (
   KEY idx_created (created_at),
   CONSTRAINT fk_feedback_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='意见反馈';
+
+-- ============ AI 调养周报 ============
+
+-- 每周一份 AI 调养周报（同一周重新生成会覆盖），含当周数据快照与较上周对比
+CREATE TABLE IF NOT EXISTS weekly_reports (
+  id              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id         BIGINT UNSIGNED NOT NULL,
+  week_start      DATE NOT NULL COMMENT '该周周一日期，唯一标识一周',
+  content         LONGTEXT NOT NULL COMMENT '周报正文（AI 生成，纯文本）',
+  sources         JSON NULL COMMENT '参考来源 [{source,category,score}]',
+  comparison      JSON NULL COMMENT '较上周对比 {improved:[], watchOut:[]}',
+  mood_top        VARCHAR(20) NULL COMMENT '当周主打情绪（快照，便于跨周对照）',
+  mood_days       INT NOT NULL DEFAULT 0 COMMENT '当周情绪打卡天数',
+  practice_count  INT NOT NULL DEFAULT 0 COMMENT '当周八段锦跟练次数',
+  symptom_count   INT NOT NULL DEFAULT 0 COMMENT '当周症状记录数',
+  sleep_days      INT NOT NULL DEFAULT 0 COMMENT '当周作息打卡天数',
+  created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_user_week (user_id, week_start),
+  KEY idx_user_time (user_id, week_start),
+  CONSTRAINT fk_weekly_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='AI调养周报';
