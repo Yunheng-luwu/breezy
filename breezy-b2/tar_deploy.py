@@ -51,8 +51,24 @@ def restore_missing_tracked():
         print(f"  ... 共 {len(missing)} 个")
 
 
+def ensure_wasm():
+    """把 onnxruntime-web 的 wasm 同步到 public/onnx-wasm（RAG 浏览器端推理用，不依赖外部 CDN）。
+    public/onnx-wasm 被 gitignore，部署时由本函数从 node_modules 生成。"""
+    src = os.path.join(ROOT, "node_modules", "onnxruntime-web", "dist")
+    dst = os.path.join(PUBLIC, "onnx-wasm")
+    if not os.path.isdir(src):
+        print("⚠ 未找到 node_modules/onnxruntime-web/dist，跳过 wasm 同步")
+        return
+    os.makedirs(dst, exist_ok=True)
+    for name in os.listdir(src):
+        if name.endswith(".wasm"):
+            shutil.copy2(os.path.join(src, name), os.path.join(dst, name))
+    print("已同步 onnxruntime wasm → public/onnx-wasm")
+
+
 def main():
     restore_missing_tracked()
+    ensure_wasm()
     if not os.path.isdir(STANDALONE):
         raise SystemExit("未找到 .next/standalone，请先执行 npm run build")
 

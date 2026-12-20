@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node scripts/patch-transformers.mjs",
     "build": "next build",
     "start": "next start",
     "models": "node scripts/fetch-assets.mjs",
@@ -16,6 +17,7 @@
     "@ai-sdk/react": "^2.0.285",
     "@radix-ui/react-slot": "^1.5.0",
     "@tanstack/react-query": "^5.105.0",
+    "@xenova/transformers": "^2.17.2",
     "ai": "^5.0.282",
     "bcryptjs": "^3.0.3",
     "class-variance-authority": "^0.7.1",
@@ -24,12 +26,16 @@
     "lucide-react": "^1.62.0",
     "mysql2": "^3.24.6",
     "next": "14.2.35",
+    "onnxruntime-web": "1.14.0",
     "react": "^18",
     "react-dom": "^18",
     "tailwind-merge": "^3.7.0",
     "tailwindcss-animate": "^1.0.7",
     "zod": "^4.6.7",
     "zustand": "^5.0.16"
+  },
+  "overrides": {
+    "onnxruntime-web": "1.14.0"
   },
   "devDependencies": {
     "@types/node": "^20",
