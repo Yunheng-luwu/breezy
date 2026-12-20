@@ -21,6 +21,9 @@ export const pool =
     queueLimit: 0,
     charset: "utf8mb4",
     timezone: "+08:00",
+    // DATE / DATETIME / TIMESTAMP 列一律返回字符串，避免被解析成 Date 对象后
+    // 经 RSC 传到客户端组件触发 React #31（Objects are not valid as a React child）
+    dateStrings: true,
   });
 
 if (process.env.NODE_ENV !== "production") {
