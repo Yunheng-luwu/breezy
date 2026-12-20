@@ -26,7 +26,7 @@
     "lucide-react": "^1.62.0",
     "mysql2": "^3.24.6",
     "next": "14.2.35",
-    "onnxruntime-web": "1.18.0",
+    "onnxruntime-web": "1.14.0",
     "react": "^18",
     "react-dom": "^18",
     "tailwind-merge": "^3.7.0",
@@ -35,7 +35,7 @@
     "zustand": "^5.0.16"
   },
   "overrides": {
-    "onnxruntime-web": "1.18.0"
+    "onnxruntime-web": "1.14.0"
   },
   "devDependencies": {
     "@types/node": "^20",
