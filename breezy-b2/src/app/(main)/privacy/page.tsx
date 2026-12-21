@@ -30,7 +30,16 @@ const sections: { title: string; items: string[] }[] = [
     ],
   },
   {
-    title: "四、我们不做的事",
+    title: "四、端云协同：哪些在本地、哪些在云端",
+    items: [
+      "浏览器本地完成：AI 跟练的姿态识别（摄像头画面帧不上传、不录制、不落盘）；知识库语义检索的提问向量编码（由浏览器加载的轻量模型 bge-small-zh 在本地计算）；界面偏好设置（localStorage）。",
+      "语音输入与播报：使用浏览器自带的 Web Speech API，识别由浏览器对应的语音服务处理，不经我们的服务器。",
+      "云端完成：AI 对话的文本生成（调用 DeepSeek API，仅发送对话文本与必要的健康摘要，不发送账号、密码与摄像头画面）；健康记录的存储；节气与天气查询。",
+      "我们不声称“数据完全不出浏览器”：对话内容与健康记录会按上述用途发送到云端，但摄像头画面与原始语音不会回传我们的服务器。",
+    ],
+  },
+  {
+    title: "五、我们不做的事",
     items: [
       "姿态识别（AI 跟练）全部在浏览器本地完成，摄像头画面帧不上传、不录制、不落盘，服务端也没有接收视频的接口。",
       "不向任何第三方出售、出租或交换你的个人信息。",
@@ -38,7 +47,7 @@ const sections: { title: string; items: string[] }[] = [
     ],
   },
   {
-    title: "五、第三方服务",
+    title: "六、第三方服务",
     items: [
       "DeepSeek：AI 对话能力由 DeepSeek API 提供。调用时仅发送对话文本与必要的健康摘要，不发送账号、密码与摄像头画面。",
       "高德地图 Web 服务：用于 IP 定位与实时天气，仅传递网络出口 IP 与城市编码，用于确定所在城市与气温。",
@@ -46,20 +55,20 @@ const sections: { title: string; items: string[] }[] = [
     ],
   },
   {
-    title: "六、保存期限与删除",
+    title: "七、保存期限与删除",
     items: [
       "账号与记录在你使用期间保存；你可随时在个人中心修改或清空对应记录。",
       "如需注销账号并删除全部数据，可在「个人中心 - 意见反馈」提交申请，我们核实后删除。",
     ],
   },
   {
-    title: "七、未成年人",
+    title: "八、未成年人",
     items: [
       "本产品面向成年人与在校学生提供日常养生参考。未满 14 周岁的用户请在监护人陪同下使用。",
     ],
   },
   {
-    title: "八、健康内容边界",
+    title: "九、健康内容边界",
     items: [
       "本站内容为健康生活方式参考，不构成医疗诊断或治疗建议。量表结果（PHQ-9 / GAD-7、九种体质）均为自评工具，不作为临床诊断依据。",
       "出现急症、持续加重或自伤念头时，请立即就医或拨打 120 / 心理援助热线 12356。",
@@ -75,7 +84,7 @@ export default function PrivacyPage() {
         <p className="mt-2 text-sm text-muted-foreground">
           本说明适用于松序 Breezy（B2 版）在线演示环境。我们尽量只收集为你提供调养建议所必需的信息，并让每一类数据都有明确用途。
         </p>
-        <p className="mt-1 text-xs text-muted-foreground">最近更新：2026-10-29</p>
+        <p className="mt-1 text-xs text-muted-foreground">最近更新：2026-12-29</p>
       </div>
 
       {sections.map((s) => (
@@ -96,7 +105,7 @@ export default function PrivacyPage() {
 
       <Card>
         <CardContent className="pt-6">
-          <h2 className="mb-3 text-base font-semibold text-ink">九、联系与变更</h2>
+          <h2 className="mb-3 text-base font-semibold text-ink">十、联系与变更</h2>
           <p className="text-sm leading-relaxed text-muted-foreground">
             对本说明有疑问，或希望查询、更正、删除你的数据，可通过
             <Link href="/profile" className="mx-1 text-primary hover:underline">

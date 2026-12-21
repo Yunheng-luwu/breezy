@@ -18,6 +18,7 @@ import { detectSafety } from "@/lib/agent/safety";
 import { buildTools, type AgentCard } from "@/lib/agent/tools";
 import { buildAgentContext } from "@/lib/agent/health-context";
 import { searchByVector, searchByKeyword, formatRagContext, type RagHit } from "@/lib/rag";
+import { expandByGraph, formatGraphContext } from "@/lib/knowledge-graph";
 import { getSessionUser } from "@/lib/auth";
 import { getClientIp } from "@/lib/weather";
 import {
@@ -214,7 +215,10 @@ export async function POST(req: Request) {
     ? searchByVector(body.queryVector)
     : searchByKeyword(userText);
   const ragCtx = formatRagContext(ragHits);
-  const systemContent = [SYSTEM_PROMPT, agentCtx, ragCtx].filter(Boolean).join("\n\n");
+  // ---- 知识图谱关联扩展：沿症状→穴位→归经→调理扩展关联上下文 ----
+  const graphResult = expandByGraph(userText);
+  const graphCtx = formatGraphContext(graphResult);
+  const systemContent = [SYSTEM_PROMPT, agentCtx, ragCtx, graphCtx].filter(Boolean).join("\n\n");
 
   const cards: AgentCard[] = [];
   // 穿衣页定位/手动选择的城市（cookie），让 AI 查天气与页面保持一致
@@ -286,8 +290,8 @@ export async function POST(req: Request) {
       if (cards.length) {
         writer.write({ type: "data-cards", data: { cards } });
       }
-      // RAG 溯源：把本轮召回的知识来源下发给前端展示（推理链可解释性）
-      if (ragHits.length) {
+      // RAG 溯源 + 知识图谱关联推理：下发给前端展示（推理链可解释性）
+      if (ragHits.length || graphResult.paths.length) {
         writer.write({
           type: "data-rag",
           data: {
@@ -297,6 +301,7 @@ export async function POST(req: Request) {
               category: h.category,
               score: Math.round(h.score * 100),
             })),
+            graphPath: graphResult.paths,
           },
         });
       }

@@ -8,12 +8,13 @@
 import { useState, useMemo, useEffect, useRef, type FormEvent } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { Send, StopCircle, Sparkles, Plus, History, ChevronLeft, ChevronRight } from "lucide-react";
+import { Send, StopCircle, Sparkles, Plus, History, ChevronLeft, ChevronRight, Mic, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { AgentCards, type AgentCardData } from "@/components/agent-cards";
 import { ToolSteps, type ToolStep } from "@/components/tool-steps";
 import { embedQuery, warmupModel } from "@/lib/rag-client";
+import { useVoiceInput, useSpeech, extractMessageText } from "@/lib/hooks/use-voice";
 import Link from "next/link";
 import { ChatSidebar } from "@/components/chat-sidebar";
 import { cn } from "@/lib/utils";
@@ -117,42 +118,72 @@ function getToolInvocations(m: UIMessage): ToolStep[] {
   return out;
 }
 
-/** 提取 RAG 溯源来源 */
+/** 提取 RAG 溯源来源 + 知识图谱关联推理路径 */
 function getMessageRag(m: UIMessage):
-  | { query?: string; sources: Array<{ source: string; category: string; score: number }> }
+  | {
+      query?: string;
+      sources: Array<{ source: string; category: string; score: number }>;
+      graphPath?: string[];
+    }
   | undefined {
   for (const p of (m.parts ?? []) as Array<{ type?: string; data?: unknown }>) {
     if (p.type === "data-rag") {
       const d = p.data as
-        | { query?: string; sources?: Array<{ source: string; category: string; score: number }> }
+        | {
+            query?: string;
+            sources?: Array<{ source: string; category: string; score: number }>;
+            graphPath?: string[];
+          }
         | undefined;
-      if (d?.sources?.length) return { query: d.query, sources: d.sources };
+      if (d?.sources?.length || d?.graphPath?.length)
+        return { query: d.query, sources: d.sources ?? [], graphPath: d.graphPath };
     }
   }
   return undefined;
 }
 
-/** 渲染 RAG 来源标签（推理链溯源） */
+/** 渲染 RAG 来源标签 + 知识图谱关联推理路径（推理链溯源） */
 function RagSources({
   rag,
 }: {
-  rag: { sources: Array<{ source: string; category: string; score: number }> };
+  rag: {
+    sources: Array<{ source: string; category: string; score: number }>;
+    graphPath?: string[];
+  };
 }) {
   return (
     <div className="mt-2 rounded-lg border border-dashed border-primary/25 bg-primary/[0.03] px-3 py-2">
-      <p className="mb-1 text-[11px] font-medium text-primary/70">📚 参考来源（知识库语义检索）</p>
-      <ul className="flex flex-wrap gap-1.5">
-        {rag.sources.map((s, i) => (
-          <li
-            key={i}
-            className="inline-flex items-center gap-1 rounded-full bg-background/70 px-2 py-0.5 text-[10px] text-muted-foreground"
-            title={`相关度 ${s.score}%`}
-          >
-            <span className="text-foreground/70">{s.source}</span>
-            <span className="text-primary/60">{s.score}%</span>
-          </li>
-        ))}
-      </ul>
+      {rag.sources.length > 0 && (
+        <>
+          <p className="mb-1 text-[11px] font-medium text-primary/70">
+            📚 参考来源（知识库语义检索）
+          </p>
+          <ul className="flex flex-wrap gap-1.5">
+            {rag.sources.map((s, i) => (
+              <li
+                key={i}
+                className="inline-flex items-center gap-1 rounded-full bg-background/70 px-2 py-0.5 text-[10px] text-muted-foreground"
+                title={`相关度 ${s.score}%`}
+              >
+                <span className="text-foreground/70">{s.source}</span>
+                <span className="text-primary/60">{s.score}%</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {rag.graphPath && rag.graphPath.length > 0 && (
+        <div className={rag.sources.length > 0 ? "mt-2 border-t border-primary/15 pt-2" : ""}>
+          <p className="mb-1 text-[11px] font-medium text-primary/70">🔗 关联推理（知识图谱）</p>
+          <ul className="space-y-0.5">
+            {rag.graphPath.map((p, i) => (
+              <li key={i} className="text-[10px] leading-relaxed text-muted-foreground">
+                {p}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }
@@ -203,6 +234,16 @@ export function Chat({ initialText }: { initialText?: string }) {
   const [hoverQ, setHoverQ] = useState<number | null>(null);
   const [isEmbedding, setIsEmbedding] = useState(false);
 
+  // ---- 语音交互（浏览器原生 Web Speech API，纯前端，优雅降级）----
+  const [autoSpeak, setAutoSpeak] = useState(false);
+  const {
+    supported: micSupported,
+    listening: micListening,
+    start: micStart,
+    stop: micStop,
+  } = useVoiceInput((t) => setInput((prev) => (prev ? `${prev} ${t}` : t)));
+  const { supported: speakSupported, speaking, speak, cancel: speakCancel } = useSpeech();
+
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
@@ -215,6 +256,13 @@ export function Chat({ initialText }: { initialText?: string }) {
     transport,
     // 长回答/多工具调用时，流式消息更新批处理（100ms），缓解 React #185 最大更新深度超限
     experimental_throttle: 100,
+    // 回答完成后，若开启自动播报则用浏览器语音合成朗读（纯前端，不上传文本）
+    onFinish: ({ message }) => {
+      if (autoSpeak && speakSupported) {
+        const text = extractMessageText(message);
+        if (text) speak(text);
+      }
+    },
     // 会话 id 统一由下方 messages 变更 effect 提取（data-session 到达即设，带 prev 守卫），
     // 不再在每个 data 片段的 onData 回调里 setState，减少流式期间的高频回调开销
   });
@@ -587,8 +635,26 @@ export function Chat({ initialText }: { initialText?: string }) {
                     {isUser ? text : <RichText text={text} />}
                   </div>
                 )}
+                {!isUser && text && speakSupported && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const t = extractMessageText(m);
+                      if (!t) return;
+                      if (speaking) speakCancel();
+                      else speak(t);
+                    }}
+                    className="mt-1 inline-flex items-center gap-1 text-[11px] text-muted-foreground transition-colors hover:text-primary"
+                    title="朗读本条回答（浏览器本地语音合成，文本不上传）"
+                  >
+                    <Volume2 className="h-3 w-3" />
+                    朗读
+                  </button>
+                )}
                 {cards.length > 0 && <AgentCards cards={cards} />}
-                {!isUser && rag && rag.sources.length > 0 && <RagSources rag={rag} />}
+                {!isUser &&
+                  rag &&
+                  (rag.sources.length > 0 || (rag.graphPath?.length ?? 0) > 0) && <RagSources rag={rag} />}
               </div>
             </div>
           );
@@ -673,6 +739,18 @@ export function Chat({ initialText }: { initialText?: string }) {
               }
             }}
           />
+          {!isLoading && micSupported && (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={micListening ? micStop : micStart}
+              title={micListening ? "停止录音" : "语音输入"}
+              className={micListening ? "border-red-400 text-red-500" : ""}
+            >
+              <Mic className={`h-4 w-4 ${micListening ? "animate-pulse" : ""}`} />
+            </Button>
+          )}
           {isLoading ? (
             <Button type="button" variant="outline" size="icon" onClick={stop}>
               <StopCircle className="h-4 w-4" />
@@ -683,9 +761,27 @@ export function Chat({ initialText }: { initialText?: string }) {
             </Button>
           )}
         </div>
-        <p className="mt-1.5 text-[11px] text-muted-foreground">
-          内容仅作养生参考，不能替代医生诊断；出现急症请及时就医。
-        </p>
+        <div className="mt-1.5 flex items-center justify-between gap-2">
+          <p className="text-[11px] text-muted-foreground">
+            内容仅作养生参考，不能替代医生诊断；出现急症请及时就医。
+          </p>
+          {speakSupported && (
+            <button
+              type="button"
+              onClick={() => setAutoSpeak((v) => !v)}
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] transition-colors",
+                autoSpeak
+                  ? "border-primary text-primary"
+                  : "border-transparent text-muted-foreground hover:text-foreground",
+              )}
+              title="回答完成后自动语音播报（浏览器本地合成，文本不上传）"
+            >
+              <Volume2 className="h-3 w-3" />
+              {autoSpeak ? "播报开" : "播报关"}
+            </button>
+          )}
+        </div>
       </form>
       </div>
 

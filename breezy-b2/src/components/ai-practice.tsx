@@ -113,6 +113,9 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
   const [error, setError] = useState<string | null>(null);
   // 整套模式：每式最好成绩汇总
   const [summary, setSummary] = useState<Record<string, { score: number; reps: number }> | null>(null);
+  // AI 教练纠错建议（整套结束后对低分式子生成）
+  const [coachAdvice, setCoachAdvice] = useState<string | null>(null);
+  const [coachLoading, setCoachLoading] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -358,17 +361,38 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
     changeAction(moves[i].name);
   };
 
-  /** 整套完成：停识别并出汇总 */
+  /** 整套完成：停识别并出汇总，异步触发 AI 教练纠错 */
   const finishRoutine = () => {
     recordResult();
     stop();
-    setSummary({ ...resultsRef.current });
+    const finalResults = { ...resultsRef.current };
+    setSummary(finalResults);
+    setCoachAdvice(null);
+    setCoachLoading(true);
+    const actionScores = moves.map((m) => ({
+      name: m.name,
+      score: finalResults[m.name]?.score ?? 0,
+      reps: finalResults[m.name]?.reps ?? 0,
+    }));
+    fetch("/api/practice-coach", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ actionScores }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.advice) setCoachAdvice(data.advice);
+      })
+      .catch(() => undefined)
+      .finally(() => setCoachLoading(false));
   };
 
   /** 再练一遍：清空汇总回到第一式 */
   const restartRoutine = () => {
     resultsRef.current = {};
     setSummary(null);
+    setCoachAdvice(null);
+    setCoachLoading(false);
     changeAction(moves[0].name);
   };
 
@@ -597,6 +621,18 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
                 );
               })}
             </div>
+            {(coachLoading || coachAdvice) && (
+              <div className="mt-3 rounded-lg border border-primary/30 bg-primary/5 p-3">
+                <p className="text-sm font-medium text-primary">🤖 AI 教练纠错建议</p>
+                {coachLoading ? (
+                  <p className="mt-1 text-xs text-muted-foreground">正在分析你的动作…</p>
+                ) : (
+                  <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">
+                    {coachAdvice}
+                  </p>
+                )}
+              </div>
+            )}
             <button
               type="button"
               onClick={restartRoutine}
