@@ -498,6 +498,33 @@ function renderCard(card: AgentCardData) {
         </div>
       );
 
+    case "practice_summary":
+      return (
+        <CardShell title="近7天跟练总结" badge={`${card.count} 次`}>
+          <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
+            <p>
+              平均得分 <span className="text-base font-bold text-ink">{card.avg}</span>
+            </p>
+            <p>
+              累计动作 <span className="text-base font-bold text-ink">{card.totalReps}</span>
+            </p>
+            {card.weakest && (
+              <p className="text-destructive">
+                最薄弱：{card.weakest}（{card.weakestAvg}分）
+              </p>
+            )}
+          </div>
+          {card.breakdown?.length > 0 && (
+            <div className="space-y-0.5 text-[11px] text-muted-foreground">
+              {card.breakdown.map((b: string, i: number) => (
+                <p key={i}>{b}</p>
+              ))}
+            </div>
+          )}
+          <EntryLink href="/practice/baduanjin" label="功法带练 · 去跟练薄弱式子" />
+        </CardShell>
+      );
+
     default:
       return null;
   }

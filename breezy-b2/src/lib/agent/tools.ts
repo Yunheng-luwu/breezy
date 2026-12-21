@@ -503,6 +503,70 @@ export function buildTools(ctx: ToolContext, cards: AgentCard[]) {
       },
     }),
 
+    // ---- 跟练总结（读） ----
+    get_practice_summary: tool({
+      description:
+        "获取用户近 7 天 AI 跟练总结：跟练次数、平均得分、累计动作数、最薄弱（得分最低）的式子及各动作得分。用户问最近练得怎么样、跟练情况、哪一式需要加强时调用。",
+      inputSchema: z.object({}),
+      execute: async () => {
+        const rows = await query<{
+          action: string;
+          category: string;
+          score: number;
+          reps: number;
+          date: string;
+        }>(
+          `SELECT action, category, score, reps,
+                  DATE_FORMAT(created_at, '%m-%d') AS date
+             FROM practice_scores
+            WHERE user_id = ? AND DATE(created_at) >= CURDATE() - INTERVAL 6 DAY
+            ORDER BY created_at DESC`,
+          [ctx.userId],
+        );
+        if (!rows.length) {
+          return "近 7 天还没有 AI 跟练记录，建议先去跟练一次建立基线。";
+        }
+        const count = rows.length;
+        const avg = Math.round(rows.reduce((s, r) => s + r.score, 0) / count);
+        const totalReps = rows.reduce((s, r) => s + (r.reps || 0), 0);
+        // 按式子聚合平均分，找出最薄弱（扣分最多）的一式
+        const byAction = new Map<string, { total: number; n: number }>();
+        for (const r of rows) {
+          const cur = byAction.get(r.action) ?? { total: 0, n: 0 };
+          cur.total += r.score;
+          cur.n += 1;
+          byAction.set(r.action, cur);
+        }
+        let weakest = "";
+        let weakestAvg = 101;
+        const breakdown: string[] = [];
+        for (const [action, v] of Array.from(byAction.entries())) {
+          const a = Math.round(v.total / v.n);
+          breakdown.push(`${action} ${a}分（${v.n}次）`);
+          if (a < weakestAvg) {
+            weakestAvg = a;
+            weakest = action;
+          }
+        }
+        cards.push({
+          type: "practice_summary",
+          count,
+          avg,
+          totalReps,
+          weakest,
+          weakestAvg,
+          breakdown,
+        });
+        return [
+          `近 7 天跟练 ${count} 次，平均 ${avg} 分，累计完成 ${totalReps} 个动作次数。`,
+          weakest ? `最薄弱的式子：${weakest}（平均 ${weakestAvg} 分），建议重点加强。` : "",
+          `各动作得分：${breakdown.join("；")}`,
+        ]
+          .filter(Boolean)
+          .join("\n");
+      },
+    }),
+
     // ---- 写操作提案（只出确认卡，不写库） ----
     propose_record_symptom: tool({
       description:

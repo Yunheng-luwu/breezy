@@ -26,6 +26,7 @@ const TOOL_LABELS: Record<string, string> = {
   list_symptoms: "读取症状记录",
   list_medicines: "读取用药提醒",
   get_profile: "读取健康档案",
+  get_practice_summary: "读取近7天跟练总结",
   get_today_overview: "读取今日健康概览",
   list_todos: "读取调理待办",
   propose_record_symptom: "生成症状记录确认卡",
@@ -51,6 +52,9 @@ export function ToolSteps({ steps }: { steps: ToolStep[] }) {
     <div className="mb-2 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2">
       <p className="mb-1.5 flex items-center gap-1 text-[11px] font-medium text-primary/80">
         <Brain className="h-3 w-3" /> 小松的思考过程
+        <span className="ml-auto rounded-full bg-primary/15 px-1.5 py-[1px] text-[10px] text-primary/90">
+          已调用 {steps.length} 个工具
+        </span>
       </p>
       <ul className="space-y-1">
         {steps.map((s) => {
