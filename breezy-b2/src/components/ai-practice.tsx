@@ -228,6 +228,8 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
   micOnRef.current = micOn;
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const lastCmdAtRef = useRef(0);
+  const lastNoMatchAtRef = useRef(0);
+  const pausedForSpeechRef = useRef(false);
   const execRef = useRef<(cmd: VoiceCmd) => void>(() => {});
 
   /** fire-and-forget 上报成绩（bestScore>0 且 repCount>0，间隔 ≥3s 节流） */
@@ -393,7 +395,18 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
         onStatus: (text) => {
           if (text) setStatus(text);
         },
-        onSubtitle: (t) => setSubtitle(t),
+        onSubtitle: (t) => {
+          setSubtitle(t);
+          // 播报期间暂停语音识别：避免 continuous 识别压制 speechSynthesis 导致播报失声/卡死，也防止播报回音被误识别
+          if (!micOnRef.current) return;
+          if (t) {
+            pausedForSpeechRef.current = true;
+            try { recognitionRef.current?.stop?.(); } catch { /* noop */ }
+          } else if (pausedForSpeechRef.current) {
+            pausedForSpeechRef.current = false;
+            try { recognitionRef.current?.start?.(); } catch { /* noop */ }
+          }
+        },
       });
       // 模型加载期间用户已点「停止」：start 内部会重新进入识别循环，这里再停一次
       if (token !== runToken.current) {
@@ -585,6 +598,7 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
   const toggleMic = useCallback(() => {
     if (micOnRef.current) {
       micOnRef.current = false;
+      pausedForSpeechRef.current = false;
       try {
         recognitionRef.current?.stop?.();
       } catch {
@@ -625,6 +639,14 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
             setStatus(`🎙 语音指令：${parsed.label}`);
             execRef.current(parsed.cmd);
           }
+        } else {
+          // 非白名单口令：明确反馈"没识别到指令"，节流避免刷屏，让用户知道识别生效了但这不是指令
+          const now = Date.now();
+          if (now - lastNoMatchAtRef.current > 2500) {
+            lastNoMatchAtRef.current = now;
+            const snippet = final.replace(/[\s，。,.!?！？、~～…]/g, "").slice(0, 8);
+            setStatus(`🎙 未识别到指令${snippet ? `「${snippet}」` : ""}，可说：开始/停止/下一式/慢一点/静音`);
+          }
         }
       }
     };
@@ -641,8 +663,8 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
       setMicOn(false);
     };
     rec.onend = () => {
-      // continuous 模式下部分浏览器会自动结束，开启状态下静默重启
-      if (micOnRef.current) {
+      // continuous 模式下部分浏览器会自动结束，开启状态下静默重启；但播报期间是主动暂停的，不自动重启（等播完由 onSubtitle 恢复）
+      if (micOnRef.current && !pausedForSpeechRef.current) {
         try {
           rec.start();
         } catch {
@@ -650,6 +672,7 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
         }
       }
     };
+    pausedForSpeechRef.current = false;
     recognitionRef.current = rec;
     micOnRef.current = true;
     try {
