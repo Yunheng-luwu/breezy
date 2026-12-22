@@ -30,8 +30,9 @@ interface AIPoseEngine {
     opts: {
       action?: string;
       onScore?: (score: number, level?: string) => void;
-      onRep?: (n: number, target?: number) => void;
+      onRep?: (n: number, target?: number, problems?: string[]) => void;
       onStatus?: (text: string) => void;
+      onSubtitle?: (text: string | null) => void;
     },
   ) => Promise<void>;
   stop: () => void;
@@ -122,7 +123,9 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
   const streamRef = useRef<MediaStream | null>(null);
   const runToken = useRef(0);
   const bestScoreRef = useRef(0);
+  const scoreRef = useRef(100); // 最后一次得分，与右上角卡片保持一致
   const repCountRef = useRef(0);
+  const lastProblemsRef = useRef<string[]>([]);
   const lastReportAt = useRef(0);
   const reportedRef = useRef(false);
   const diagTimer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -139,6 +142,11 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
   const advancingRef = useRef(false);
   // 语音复述：远处跟练时听提示（默认开启）
   const [voiceOn, setVoiceOn] = useState(true);
+  const [subtitle, setSubtitle] = useState<string | null>(null);
+  // 单式完成弹窗：分数 + 本次练习累计扣分点
+  const [singleResult, setSingleResult] = useState<{ score: number; reps: number; problems: string[] } | null>(null);
+  const practiceProblemsRef = useRef<string[]>([]);
+  const singleFinishedRef = useRef(false);
   const voiceOnRef = useRef(voiceOn);
   voiceOnRef.current = voiceOn;
 
@@ -192,9 +200,13 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
     setScore(100);
     setRep(0);
     bestScoreRef.current = 0;
+    scoreRef.current = 100;
     repCountRef.current = 0;
     lastReportAt.current = 0;
     reportedRef.current = false;
+    practiceProblemsRef.current = [];
+    singleFinishedRef.current = false;
+    setSingleResult(null);
     if (!navigator.mediaDevices?.getUserMedia) {
       setPhase("error");
       setError(
@@ -247,10 +259,15 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
         onScore: (s) => {
           const v = Math.max(0, Math.min(100, Math.round(s)));
           bestScoreRef.current = Math.max(bestScoreRef.current, v);
+          scoreRef.current = v;
           setScore(v);
         },
-        onRep: (n, target) => {
+        onRep: (n, target, problems) => {
           repCountRef.current = n;
+          if (Array.isArray(problems) && problems.length) {
+            lastProblemsRef.current = problems;
+            practiceProblemsRef.current = Array.from(new Set([...practiceProblemsRef.current, ...problems]));
+          }
           setRep(n);
           if (typeof target === "number" && target > 0) setTargetRep(target);
           reportScore(actionRef.current);
@@ -277,10 +294,22 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
               }
             }, 1600);
           }
+          // 单式模式：做够目标次数 → 停识别并弹分数 + 本次练习累计扣分点
+          if (
+            !routine &&
+            !singleFinishedRef.current &&
+            typeof target === "number" &&
+            target > 0 &&
+            n >= target
+          ) {
+            singleFinishedRef.current = true;
+            finishSingleRef.current?.();
+          }
         },
         onStatus: (text) => {
           if (text) setStatus(text);
         },
+        onSubtitle: (t) => setSubtitle(t),
       });
       // 模型加载期间用户已点「停止」：start 内部会重新进入识别循环，这里再停一次
       if (token !== runToken.current) {
@@ -336,6 +365,7 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
     setScore(100);
     setRep(0);
     bestScoreRef.current = 0;
+    scoreRef.current = 100;
     repCountRef.current = 0;
     if (phaseRef.current === "running") window.AIPose?.setAction(name);
   };
@@ -401,6 +431,18 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
   goMoveRef.current = goMove;
   const finishRoutineRef = useRef(finishRoutine);
   finishRoutineRef.current = finishRoutine;
+
+  /** 单式完成：停识别并弹分数 + 扣分点（扣分点为本次练习累计去重） */
+  const finishSingle = () => {
+    stop();
+    setSingleResult({
+      score: scoreRef.current,
+      reps: repCountRef.current,
+      problems: practiceProblemsRef.current,
+    });
+  };
+  const finishSingleRef = useRef(finishSingle);
+  finishSingleRef.current = finishSingle;
 
   useEffect(
     () => () => {
@@ -487,6 +529,11 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
                 {targetRep > 0 ? `/${targetRep}` : ""} 次
               </p>
             </div>
+            {subtitle && (
+              <div className="pointer-events-none absolute bottom-3 left-1/2 max-w-[80%] -translate-x-1/2 rounded-lg bg-black/70 px-4 py-2 text-center text-sm text-white backdrop-blur">
+                {subtitle}
+              </div>
+            )}
           </div>
         </div>
 
@@ -640,6 +687,66 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
             >
               再练一遍
             </button>
+          </div>
+        )}
+
+        {/* 单式完成弹窗：分数 + 本次练习累计扣分点 */}
+        {singleResult && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+            <div className="w-full max-w-sm rounded-2xl border border-jade/40 bg-card p-6 shadow-2xl">
+              <p className="text-center text-lg font-semibold text-ink">练习完成</p>
+              <div className="mt-4 text-center">
+                <span className={`text-4xl font-bold ${scoreClass(singleResult.score)}`}>
+                  {singleResult.score}
+                </span>
+                <span className="ml-1 text-sm text-muted-foreground">分 · {singleResult.reps} 次</span>
+              </div>
+              <div className="mt-4">
+                <p className="text-sm font-medium text-ink">扣分点</p>
+                {singleResult.problems.length > 0 ? (
+                  <ul className="mt-2 space-y-1">
+                    {singleResult.problems.map((p) => {
+                      const isHint = p.includes("不扣分");
+                      return (
+                        <li
+                          key={p}
+                          className={
+                            isHint
+                              ? "rounded-lg bg-amber-100 px-3 py-1.5 text-sm text-amber-800"
+                              : "rounded-lg bg-destructive/10 px-3 py-1.5 text-sm text-destructive"
+                          }
+                        >
+                          · {p}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="mt-2 rounded-lg bg-jade/10 px-3 py-1.5 text-sm text-jade">
+                    动作标准，无扣分
+                  </p>
+                )}
+              </div>
+              <div className="mt-6 flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSingleResult(null);
+                    start();
+                  }}
+                  className="flex-1 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:bg-primary/90"
+                >
+                  再练一遍
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSingleResult(null)}
+                  className="flex-1 rounded-lg border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition hover:bg-accent"
+                >
+                  关闭
+                </button>
+              </div>
+            </div>
           </div>
         )}
       </CardContent>

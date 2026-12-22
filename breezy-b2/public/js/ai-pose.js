@@ -293,11 +293,18 @@ let statusCb = null;
 let guideEl = null;      // 未检出人体时的引导框
 
 // ===== 语音播报：远处跟练时听提示（Web Speech API，中文）=====
+// 优先级：数字越小越高。SAFETY 安全急停 > URGENT 状态/换式 > CORRECT 纠错 > RHYTHM 计次口令 > ATMOS 氛围提示
+const SPEECH_PRIORITY = { SAFETY: 0, URGENT: 1, CORRECT: 2, RHYTHM: 3, ATMOS: 4 };
+// 高优状态文本播报去重：同一句话 N 秒内只播一次（避免每帧重复触发塞满播报队列）
+let _lastStatusSpeakText = '';
+let _lastStatusSpeakAt = 0;
+const STATUS_SPEAK_DEDUP_MS = 5000;
 const Speech = {
   enabled: true,
   queue: [],
   speaking: false,
-  curPriority: 'low',
+  curPriority: SPEECH_PRIORITY.ATMOS,
+  subtitleCb: null,   // 播报时同步回调字幕文本，播完回传 null
   lastHintText: '',
   lastHintAt: 0,
   HINT_THROTTLE_MS: 6000,   // 同一提示至少间隔 6 秒，避免每帧刷屏
@@ -316,7 +323,8 @@ const Speech = {
   cancel() {
     this.queue.length = 0;
     this.speaking = false;
-    this.curPriority = 'low';
+    this.curPriority = SPEECH_PRIORITY.ATMOS;
+    if (this.subtitleCb) { try { this.subtitleCb(null); } catch (e) { /* noop */ } }
     try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) { /* noop */ }
   },
   pickVoice() {
@@ -326,32 +334,37 @@ const Speech = {
     } catch (e) { return null; }
   },
   next() {
-    if (!this.queue.length) { this.speaking = false; return; }
+    if (!this.queue.length) {
+      this.speaking = false;
+      if (this.subtitleCb) { try { this.subtitleCb(null); } catch (e) { /* noop */ } }
+      return;
+    }
     const item = this.queue.shift();
     this.speaking = true;
     this.curPriority = item.priority;
+    if (this.subtitleCb) { try { this.subtitleCb(item.text); } catch (e) { /* noop */ } }
     const u = new SpeechSynthesisUtterance(item.text);
     u.lang = 'zh-CN';
     const v = this.pickVoice();
     if (v) u.voice = v;
     u.rate = 1.05;
     u.pitch = 1;
-    u.onend = () => { if (this.queue.length) this.next(); else this.speaking = false; };
-    u.onerror = () => { if (this.queue.length) this.next(); else this.speaking = false; };
+    u.onend = () => { if (this.queue.length) this.next(); else { this.speaking = false; if (this.subtitleCb) { try { this.subtitleCb(null); } catch (e) { /* noop */ } } } };
+    u.onerror = () => { if (this.queue.length) this.next(); else { this.speaking = false; if (this.subtitleCb) { try { this.subtitleCb(null); } catch (e) { /* noop */ } } } };
     try { window.speechSynthesis.speak(u); } catch (e) { this.speaking = false; }
   },
   speak(text, priority) {
     if (!this.enabled || !text) return;
-    priority = priority === 'high' ? 'high' : 'low';
-    // 高优先级：清掉队列里排队的低优先级提示，并打断正在播的低优先级
-    if (priority === 'high') {
-      this.queue = this.queue.filter((q) => q.priority === 'high');
-      if (this.speaking && this.curPriority === 'low') {
-        try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) { /* noop */ }
-        this.speaking = false;
-      }
+    const p = (typeof priority === 'number' && priority >= 0 && priority <= 4) ? priority : SPEECH_PRIORITY.ATMOS;
+    // 更高优先级打断：丢弃正在播的低优项（不补播），并清掉队列里更低优的排队项
+    if (this.speaking && p < this.curPriority) {
+      try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) { /* noop */ }
+      this.speaking = false;
+      this.queue = this.queue.filter((q) => q.priority <= p);
+    } else if (this.queue.length) {
+      this.queue = this.queue.filter((q) => q.priority <= p);
     }
-    this.queue.push({ text, priority });
+    this.queue.push({ text, priority: p });
     if (!this.speaking) this.next();
   },
   // 低优先级实时提示：内容变了且距上次足够久才播，避免噪音
@@ -362,7 +375,7 @@ const Speech = {
     if (now - this.lastHintAt < this.HINT_THROTTLE_MS) return;
     this.lastHintText = text;
     this.lastHintAt = now;
-    this.speak(text, 'low');
+    this.speak(text, SPEECH_PRIORITY.ATMOS);
   },
 };
 Speech.init();
@@ -827,6 +840,11 @@ function evalTuotian(poseLms, handLmsList) {
       else if (!tuotian.heldLongEnough) liveHint = '到位，保持一会儿…';
       else liveHint = '很好，缓慢下落呼气';
     } else {
+      // 达到目标次数后停止计次与扣分（与其他式一致，避免超次累计扣到 0 分）
+      if (tuotian.reps >= target) {
+        tuotian.up = false;
+        return { liveHint: `已完成 ${target} 次，当前得分 ${Math.max(0, 100 - tuotian.deduction)}`, m };
+      }
       // 下落 → 结算这一次
       const b = tuotian.best;
       let minus = 0;
@@ -864,7 +882,9 @@ function evalTuotian(poseLms, handLmsList) {
         : `第 ${tuotian.reps} 次完成${problems.length ? '：' + problems.join('、') + '（' + minus + '分）' : '，标准'}，继续`;
     }
   } else if (!raised) {
-    liveHint = '双手上托至头顶，开始第 ' + Math.min(tuotian.reps + 1, target) + ' 次';
+    liveHint = tuotian.reps >= target
+      ? `已完成 ${target} 次，当前得分 ${Math.max(0, 100 - tuotian.deduction)}`
+      : '双手上托至头顶，开始第 ' + Math.min(tuotian.reps + 1, target) + ' 次';
   }
 
   m.heldMs = tuotian.up ? performance.now() - tuotian.upStart : 0;
@@ -1082,7 +1102,32 @@ function bjState(name) {
   }
   return BJ_STATE[name];
 }
-function bjClear() { Object.keys(BJ_STATE).forEach(k => delete BJ_STATE[k]); }
+// 实时纠错状态机：每帧喂 cfg.judge 结果；同类错误持续≥1s 才播，4s 去重，整式最多 2 次，改正补"对，保持"
+const CORRECT_STATE = {};
+function correctClear() { Object.keys(CORRECT_STATE).forEach(k => delete CORRECT_STATE[k]); }
+function feedCorrect(name, issues) {
+  let st = CORRECT_STATE[name];
+  if (!st) { st = { activeText: null, since: 0, lastSpokenAt: 0, spokenCount: 0, praised: true }; CORRECT_STATE[name] = st; }
+  const now = performance.now();
+  const top = issues && issues.length ? issues[0] : null;
+  if (top) {
+    if (top.text !== st.activeText) { st.activeText = top.text; st.since = now; }
+    if (st.since && (now - st.since) >= 1000 && (now - st.lastSpokenAt) >= 4000 && st.spokenCount < 2) {
+      Speech.speak(top.text, SPEECH_PRIORITY.CORRECT);
+      st.lastSpokenAt = now;
+      st.spokenCount += 1;
+      st.praised = false;
+    }
+  } else {
+    if (st.activeText && !st.praised && (now - st.lastSpokenAt) < 3000) {
+      Speech.speak('对，保持', SPEECH_PRIORITY.CORRECT);
+      st.praised = true;
+    }
+    st.activeText = null;
+    st.since = 0;
+  }
+}
+function bjClear() { Object.keys(BJ_STATE).forEach(k => delete BJ_STATE[k]); correctClear(); }
 function bjScore(e) { return Math.max(0, Math.round(100 - e.ded)); }
 
 // 通用计次引擎：enter 持续 holdMs 计一次；exit（可配 exitMs 持续）后允许下一次
@@ -1095,6 +1140,9 @@ function bjStep(name, m, cfg) {
   const e = bjState(name);
   const now = performance.now();
   const target = ACTION_TARGET_REPS[name] || 6;
+  // 每帧跑判定喂给纠错状态机（计次结算处复用，不重复调用 judge）
+  const frameIssues = (cfg.judge && cfg.judge(m)) || [];
+  feedCorrect(name, frameIssues);
   if (e.reps >= target) return { liveHint: `已完成 ${target} 次，得分 ${bjScore(e)}`, m };
 
   if (!e.inState) {
@@ -1114,7 +1162,7 @@ function bjStep(name, m, cfg) {
     const counted = e.hits % per === 0;
     if (!counted) return { liveHint: cfg.halfHint || '换另一侧', m };
     e.reps += 1;
-    const issues = (cfg.judge && cfg.judge(m)) || [];
+    const issues = frameIssues;
     let minus = 0;
     const real = [];
     issues.forEach(it => { if (it.minus > 0) { minus += it.minus; real.push(it.text); } });
@@ -1488,13 +1536,14 @@ window.AIPose = {
     canvasEl = canvas;
     ctx = canvas.getContext('2d');
     scoreCb = opts && opts.onScore;
+    Speech.subtitleCb = opts && opts.onSubtitle;
     const _repCb = opts && opts.onRep;
     const _statusCb = opts && opts.onStatus;
     // 语音：计次与换式为高优先级，状态提示走低频提示通道
     repCb = (n, target, problems) => {
       _repCb && _repCb(n, target, problems);
       if (n > 0 && currentAction !== '预备式' && currentAction !== '收式') {
-        Speech.speak(n + '次', 'high');
+        Speech.speak(n + '次', SPEECH_PRIORITY.RHYTHM);
       }
     };
     statusCb = (text) => {
@@ -1507,13 +1556,19 @@ window.AIPose = {
         text.indexOf('CPU') >= 0 ||
         text.indexOf('请回到起始位置') >= 0
       ) {
-        Speech.speak(text, 'high');
+        const now = performance.now();
+        if (text !== _lastStatusSpeakText || now - _lastStatusSpeakAt >= STATUS_SPEAK_DEDUP_MS) {
+          Speech.speak(text, SPEECH_PRIORITY.URGENT);
+          _lastStatusSpeakText = text;
+          _lastStatusSpeakAt = now;
+        }
       } else {
         Speech.hint(text);
       }
     };
     currentAction = (opts && opts.action) || '两手托天理三焦';
     armedAt = performance.now() + (opts && opts.armDelay != null ? opts.armDelay : ACTION_ARM_DELAY_MS);
+    correctClear();
     tuotian.phase = 'prep'; tuotian.prepOkStart = 0;
     tuotian.up = false; tuotian.reps = 0; tuotian.deduction = 0;
     tuotian.records = []; tuotian.cur = null; renderLastDebug = 0;
@@ -1555,6 +1610,7 @@ window.AIPose = {
   },
   stop() {
     running = false;
+    correctClear();
     Speech.cancel();
     if (rafId) cancelAnimationFrame(rafId);
     rafId = null;
@@ -1594,7 +1650,7 @@ window.AIPose = {
     Speech.lastHintText = '';   // 换式后重置提示去重，新动作的提示能立即播
     if (scoreCb) scoreCb(100);
     if (repCb) repCb(0, ACTION_TARGET_REPS[name] || 6, []);
-    Speech.speak('接下来：' + name + '，请回到起始位置', 'high');
+    Speech.speak('接下来：' + name + '，请回到起始位置', SPEECH_PRIORITY.URGENT);
   },
   // 语音开关（页面 UI 控制）
   setVoiceEnabled(v) {
