@@ -298,3 +298,19 @@ CREATE TABLE IF NOT EXISTS weekly_reports (
   KEY idx_user_time (user_id, week_start),
   CONSTRAINT fk_weekly_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='AI调养周报';
+
+-- ============ MCP 草稿动作 ============
+
+-- MCP 工具提议的待办/提醒只写草稿，需用户在前端确认后才落库为正式任务
+CREATE TABLE IF NOT EXISTS pending_actions (
+  id          CHAR(36) NOT NULL,
+  user_id     BIGINT UNSIGNED NOT NULL,
+  action      VARCHAR(40) NOT NULL COMMENT 'add_plan / add_reminder',
+  payload     JSON NOT NULL COMMENT '动作参数 {text,time,...}',
+  status      VARCHAR(20) NOT NULL DEFAULT 'pending' COMMENT 'pending / confirmed / discarded / expired',
+  expires_at  DATETIME NOT NULL,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_user_status (user_id, status, expires_at),
+  CONSTRAINT fk_pending_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='MCP草稿动作';
