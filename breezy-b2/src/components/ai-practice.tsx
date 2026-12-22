@@ -230,7 +230,7 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
   const lastCmdAtRef = useRef(0);
   const lastNoMatchAtRef = useRef(0);
   const pausedForSpeechRef = useRef(false);
-  const execRef = useRef<(cmd: VoiceCmd) => void>(() => {});
+  const execRef = useRef<(cmd: VoiceCmd, label: string) => void>(() => {});
 
   /** fire-and-forget 上报成绩（bestScore>0 且 repCount>0，间隔 ≥3s 节流） */
   const reportScore = useCallback((action: string) => {
@@ -551,7 +551,13 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
   finishRoutineRef.current = finishRoutine;
 
   /** 执行语音指令（白名单）：只联动现有 handler，不引入新控制路径；经 execRef 暴露给识别回调 */
-  const execVoiceCommand = (cmd: VoiceCmd) => {
+  const execVoiceCommand = (cmd: VoiceCmd, label: string) => {
+    // 单式模式下，整套专属指令（下一式/上一式/完成整套）不执行，给明确提示而非"语音指令：xxx"的假反馈
+    if (!routine && ["next", "prev", "finish"].includes(cmd)) {
+      setStatus(`🎙「${label}」仅整套带练可用，单式练习可点上方动作列表切换`);
+      return;
+    }
+    setStatus(`🎙 语音指令：${label}`);
     const running = phaseRef.current === "running" || phaseRef.current === "loading";
     switch (cmd) {
       case "safety":
@@ -636,8 +642,7 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
           const now = Date.now();
           if (now - lastCmdAtRef.current > 700) {
             lastCmdAtRef.current = now;
-            setStatus(`🎙 语音指令：${parsed.label}`);
-            execRef.current(parsed.cmd);
+            execRef.current(parsed.cmd, parsed.label);
           }
         } else {
           // 非白名单口令：明确反馈"没识别到指令"，节流避免刷屏，让用户知道识别生效了但这不是指令
