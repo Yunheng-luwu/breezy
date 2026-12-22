@@ -101,6 +101,62 @@ function scoreClass(score: number): string {
   return "text-red-500";
 }
 
+/** Web Speech API 的最小类型（避免 any；不同浏览器前缀不同，且 TS 标准库未必含） */
+interface SpeechRecognitionEventLike {
+  resultIndex: number;
+  results: ArrayLike<{
+    isFinal: boolean;
+    0: { transcript: string };
+    length: number;
+  }>;
+}
+interface SpeechRecognitionLike {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((e: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((e: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
+
+type VoiceCmd =
+  | "safety"
+  | "start"
+  | "stop"
+  | "restart"
+  | "next"
+  | "prev"
+  | "mute"
+  | "unmute"
+  | "finish";
+
+/**
+ * 语音指令白名单解析：只认固定口令，安全词（疼/晕/停下…）最高优先级。
+ * 返回 null 表示非指令——忽略，不做自由对话、不编造回应。
+ */
+function parseVoiceCommand(raw: string): { cmd: VoiceCmd; label: string } | null {
+  const t = raw.replace(/[\s，。,.!?！？、~～…]/g, "");
+  if (!t) return null;
+  if (/(疼|痛|晕|不舒服|难受|胸闷|喘不上|停下|受不了|救命|不行了)/.test(t))
+    return { cmd: "safety", label: "安全停止" };
+  if (/(开始|开启|开始跟练|起练)/.test(t)) return { cmd: "start", label: "开始" };
+  if (/(停止|结束|别练|停了|不练了)/.test(t)) return { cmd: "stop", label: "停止" };
+  if (/(重来|再练|重新|再来一遍|再来一次|再做一遍)/.test(t))
+    return { cmd: "restart", label: "重来" };
+  if (/(下一式|下一个|下式|往后|后面一式)/.test(t)) return { cmd: "next", label: "下一式" };
+  if (/(上一式|上一个|上式|往前|前面一式|回到上)/.test(t)) return { cmd: "prev", label: "上一式" };
+  if (/(静音|关声音|闭嘴|别说话|语音关|关掉语音|关闭语音)/.test(t))
+    return { cmd: "mute", label: "静音" };
+  if (/(开声音|语音开|打开声音|大声点|开启语音|打开语音)/.test(t))
+    return { cmd: "unmute", label: "开声音" };
+  if (/(完成|整套结束|练完了|结束整套|全部完成)/.test(t))
+    return { cmd: "finish", label: "完成整套" };
+  return null;
+}
+
 export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracticeProps) {
   const initialMove = routine
     ? (moves[0]?.name ?? "")
@@ -149,6 +205,15 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
   const singleFinishedRef = useRef(false);
   const voiceOnRef = useRef(voiceOn);
   voiceOnRef.current = voiceOn;
+  // 语音指令（白名单）：麦克风识别只用于匹配固定口令，不做自由对话
+  const [micOn, setMicOn] = useState(false);
+  const [heard, setHeard] = useState<string | null>(null);
+  const [voiceErr, setVoiceErr] = useState<string | null>(null);
+  const micOnRef = useRef(micOn);
+  micOnRef.current = micOn;
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const lastCmdAtRef = useRef(0);
+  const execRef = useRef<(cmd: VoiceCmd) => void>(() => {});
 
   /** fire-and-forget 上报成绩（bestScore>0 且 repCount>0，间隔 ≥3s 节流） */
   const reportScore = useCallback((action: string) => {
@@ -372,6 +437,8 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
 
   // ---- 整套模式：一次识别逐式推进，只换示范视频与该式阈值，摄像头不关 ----
   const moveIdx = moves.findIndex((m) => m.name === action);
+  const moveIdxRef = useRef(moveIdx);
+  moveIdxRef.current = moveIdx;
 
   /** 记录当前式成绩到汇总 */
   const recordResult = () => {
@@ -432,6 +499,131 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
   const finishRoutineRef = useRef(finishRoutine);
   finishRoutineRef.current = finishRoutine;
 
+  /** 执行语音指令（白名单）：只联动现有 handler，不引入新控制路径；经 execRef 暴露给识别回调 */
+  const execVoiceCommand = (cmd: VoiceCmd) => {
+    const running = phaseRef.current === "running" || phaseRef.current === "loading";
+    switch (cmd) {
+      case "safety":
+        stop();
+        setStatus("⚠️ 已停止：听到不适，请休息，症状持续请及时就医");
+        break;
+      case "start":
+        if (!running) void start();
+        break;
+      case "stop":
+        if (running) stop();
+        break;
+      case "restart":
+        if (routine) restartRoutine();
+        else {
+          setSingleResult(null);
+          void start();
+        }
+        break;
+      case "next":
+        if (routine && moveIdxRef.current < moves.length - 1)
+          goMove(moveIdxRef.current + 1);
+        break;
+      case "prev":
+        if (routine && moveIdxRef.current > 0) goMove(moveIdxRef.current - 1);
+        break;
+      case "mute":
+        setVoiceOn(false);
+        window.AIPose?.setVoiceEnabled?.(false);
+        break;
+      case "unmute":
+        setVoiceOn(true);
+        window.AIPose?.setVoiceEnabled?.(true);
+        break;
+      case "finish":
+        if (routine) finishRoutine();
+        break;
+    }
+  };
+  execRef.current = execVoiceCommand;
+
+  /** 开启/关闭语音指令识别（白名单）；识别只在本地匹配口令，不上传不写盘 */
+  const toggleMic = useCallback(() => {
+    if (micOnRef.current) {
+      micOnRef.current = false;
+      try {
+        recognitionRef.current?.stop?.();
+      } catch {
+        /* noop */
+      }
+      setMicOn(false);
+      setHeard(null);
+      return;
+    }
+    const w = window as unknown as {
+      SpeechRecognition?: SpeechRecognitionCtor;
+      webkitSpeechRecognition?: SpeechRecognitionCtor;
+    };
+    const SR = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!SR) {
+      setVoiceErr("当前浏览器不支持语音识别，请用最新版 Chrome / Edge");
+      return;
+    }
+    const rec: SpeechRecognitionLike = new SR();
+    rec.lang = "zh-CN";
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.onresult = (e: SpeechRecognitionEventLike) => {
+      let interim = "";
+      let final = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i];
+        if (r.isFinal) final += r[0].transcript;
+        else interim += r[0].transcript;
+      }
+      if (final || interim) setHeard(final || interim);
+      if (final) {
+        const parsed = parseVoiceCommand(final);
+        if (parsed) {
+          const now = Date.now();
+          if (now - lastCmdAtRef.current > 700) {
+            lastCmdAtRef.current = now;
+            setStatus(`🎙 语音指令：${parsed.label}`);
+            execRef.current(parsed.cmd);
+          }
+        }
+      }
+    };
+    rec.onerror = (e: { error: string }) => {
+      if (e.error === "no-speech" || e.error === "aborted") return;
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+        setVoiceErr("麦克风权限被拒绝，请在浏览器设置中允许后重试");
+      } else if (e.error === "network") {
+        setVoiceErr("语音识别需要网络，当前网络不可用");
+      } else {
+        setVoiceErr(`语音识别出错：${e.error}`);
+      }
+      micOnRef.current = false;
+      setMicOn(false);
+    };
+    rec.onend = () => {
+      // continuous 模式下部分浏览器会自动结束，开启状态下静默重启
+      if (micOnRef.current) {
+        try {
+          rec.start();
+        } catch {
+          /* noop */
+        }
+      }
+    };
+    recognitionRef.current = rec;
+    micOnRef.current = true;
+    try {
+      rec.start();
+      setMicOn(true);
+      setVoiceErr(null);
+      setStatus("🎙 语音指令已开启：说「开始/停止/下一式/静音」，不适说「停下」");
+    } catch {
+      micOnRef.current = false;
+      setVoiceErr("启动语音识别失败，请重试");
+    }
+  }, []);
+
   /** 单式完成：停识别并弹分数 + 扣分点（扣分点为本次练习累计去重） */
   const finishSingle = () => {
     stop();
@@ -450,6 +642,13 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
       window.AIPose?.stop();
       streamRef.current?.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
+      // 关闭语音识别
+      micOnRef.current = false;
+      try {
+        recognitionRef.current?.stop?.();
+      } catch {
+        /* noop */
+      }
     },
     [],
   );
@@ -469,6 +668,10 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
               : "MediaPipe 姿态识别 · 视频不上传"}
           </span>
         </div>
+
+        <p className="rounded-md bg-muted/50 px-3 py-1.5 text-xs leading-relaxed text-muted-foreground">
+          🎙 隐私说明：视频与语音均在本地处理，不上传、不写盘；语音只匹配白名单指令（开始/停止/下一式/静音…），不做自由对话。感到不适说「停下」立即停止。
+        </p>
 
         <div className="grid gap-3 md:grid-cols-[0.9fr_1.35fr]">
           {/* 示范视频 */}
@@ -620,6 +823,20 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
             {voiceOn ? "🔊 语音开" : "🔇 语音关"}
           </button>
 
+          <button
+            type="button"
+            onClick={toggleMic}
+            className={cn(
+              "rounded-lg border px-3 py-2 text-sm transition",
+              micOn
+                ? "border-primary/50 bg-primary/10 text-primary hover:bg-primary/20"
+                : "border-muted-foreground/30 text-muted-foreground hover:bg-muted",
+            )}
+            title="语音指令：开始/停止/下一式/上一式/重来/静音/完成；不适说「停下」"
+          >
+            {micOn ? "🎙 聆听中" : "🎙 语音指令"}
+          </button>
+
           {routine && (
             <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
               <input
@@ -639,6 +856,16 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
           </p>
         </div>
 
+        {voiceErr && (
+          <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            {voiceErr}
+          </p>
+        )}
+        {micOn && (
+          <p className="text-xs text-primary">
+            🎙 听到：<span className="font-medium">{heard ?? "…"}</span>
+          </p>
+        )}
         <p className="text-sm text-jade">{status}</p>
         {error && (
           <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
