@@ -63,7 +63,7 @@ declare global {
 type Phase = "idle" | "loading" | "running" | "error";
 
 // 带版本串：引擎改动后强制浏览器重新拉取，避免旧缓存导致自适应逻辑不生效
-const AI_SCRIPT_SRC = "/js/ai-pose.js?v=20261222";
+const AI_SCRIPT_SRC = "/js/ai-pose.js?v=20261222b";
 
 // 测量模式：URL 带 ?posebug=1 时才在界面上暴露识别读数，正常演示不显示
 const POSE_DEBUG =

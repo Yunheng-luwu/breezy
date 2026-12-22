@@ -919,9 +919,9 @@ function evalPrep(poseLms, handLmsList) {
   pushStaticSample({
     t: (p.holdMs / 1000).toFixed(2), ok: prep.ok ? 1 : 0,
     ratio: p.ratio === null ? '' : p.ratio.toFixed(3),
-    yL: p.yL.toFixed(3), yR: p.yR.toFixed(3),
-    zL: p.zL.toFixed(3), zR: p.zR.toFixed(3),
-    wd: p.wd.toFixed(3),
+    yL: p.yL == null ? '' : p.yL.toFixed(3), yR: p.yR == null ? '' : p.yR.toFixed(3),
+    zL: p.zL == null ? '' : p.zL.toFixed(3), zR: p.zR == null ? '' : p.zR.toFixed(3),
+    wd: p.wd == null ? '' : p.wd.toFixed(3),
     feetOk: p.feetOk ? 1 : 0, heightOk: p.heightOk ? 1 : 0,
     frontOk: p.frontOk ? 1 : 0, spaceOk: p.spaceOk ? 1 : 0,
   });
