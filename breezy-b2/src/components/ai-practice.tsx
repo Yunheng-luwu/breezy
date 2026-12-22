@@ -145,7 +145,7 @@ function parseVoiceCommand(raw: string): { cmd: VoiceCmd; label: string } | null
   if (/(疼|痛|晕|不舒服|难受|胸闷|喘不上|停下|受不了|救命|不行了)/.test(t))
     return { cmd: "safety", label: "安全停止" };
   if (/(开始|开启|开始跟练|起练)/.test(t)) return { cmd: "start", label: "开始" };
-  if (/(停止|结束|别练|停了|不练了)/.test(t)) return { cmd: "stop", label: "停止" };
+  if (/(停止|结束|别练|停了|不练了|暂停|停一下|稍停|歇一下|歇一歇|停一停|先停)/.test(t)) return { cmd: "stop", label: "停止" };
   if (/(重来|再练|重新|再来一遍|再来一次|再做一遍)/.test(t))
     return { cmd: "restart", label: "重来" };
   if (/(下一式|下一个|下式|往后|后面一式)/.test(t)) return { cmd: "next", label: "下一式" };
@@ -230,6 +230,7 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
   const lastCmdAtRef = useRef(0);
   const lastNoMatchAtRef = useRef(0);
   const pausedForSpeechRef = useRef(false);
+  const netFailCountRef = useRef(0);
   const execRef = useRef<(cmd: VoiceCmd, label: string) => void>(() => {});
 
   /** fire-and-forget 上报成绩（bestScore>0 且 repCount>0，间隔 ≥3s 节流） */
@@ -637,6 +638,7 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
       }
       if (final || interim) setHeard(final || interim);
       if (final) {
+        netFailCountRef.current = 0;
         const parsed = parseVoiceCommand(final);
         if (parsed) {
           const now = Date.now();
@@ -659,8 +661,18 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
       if (e.error === "no-speech" || e.error === "aborted") return;
       if (e.error === "not-allowed" || e.error === "service-not-allowed") {
         setVoiceErr("麦克风权限被拒绝，请在浏览器设置中允许后重试");
-      } else if (e.error === "network") {
-        setVoiceErr("语音识别需要网络，当前网络不可用");
+        micOnRef.current = false;
+        setMicOn(false);
+        return;
+      }
+      if (e.error === "network") {
+        netFailCountRef.current += 1;
+        if (netFailCountRef.current < 2) {
+          // 网络偶发抖动：提示后不关闭，等 onend 自动重启重试；连续 2 次失败才关
+          setStatus("🎙 网络不稳，正在重试…");
+          return;
+        }
+        setVoiceErr("语音识别需要网络，当前网络不可用，请检查网络后重试");
       } else {
         setVoiceErr(`语音识别出错：${e.error}`);
       }
@@ -678,6 +690,7 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
       }
     };
     pausedForSpeechRef.current = false;
+    netFailCountRef.current = 0;
     recognitionRef.current = rec;
     micOnRef.current = true;
     try {
