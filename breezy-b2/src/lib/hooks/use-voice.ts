@@ -36,6 +36,11 @@ export function useVoiceInput(onFinalText: (text: string) => void) {
   // 实时音量 0~1，用于驱动录音中的音波动画（让用户看到"正在听"）
   const [volume, setVolume] = useState(0);
   const recRef = useRef<AnyRecognition | null>(null);
+  // 本次录音已确认的全文（final 累积）与临时识别文本（interim 实时），供调用方实时显示
+  const [recognized, setRecognized] = useState("");
+  const [interim, setInterim] = useState("");
+  const lastInterimRef = useRef("");
+  const listeningRef = useRef(false);
   // 用 ref 持有最新回调，避免重建 recognition
   const onFinalRef = useRef(onFinalText);
   onFinalRef.current = onFinalText;
@@ -124,23 +129,63 @@ export function useVoiceInput(onFinalText: (text: string) => void) {
       /* noop */
     }
     stopMeter();
+    setRecognized("");
+    setInterim("");
+    lastInterimRef.current = "";
     const rec = new Ctor();
     rec.lang = "zh-CN";
-    rec.continuous = false;
-    rec.interimResults = false;
+    rec.continuous = true;
+    rec.interimResults = true;
     rec.onresult = (e: any) => {
-      const transcript = e.results?.[0]?.[0]?.transcript ?? "";
-      if (transcript) onFinalRef.current(transcript.trim());
+      let finalText = "";
+      let interimText = "";
+      for (let i = e.resultIndex ?? 0; i < e.results.length; i++) {
+        const r = e.results[i];
+        const t = r?.[0]?.transcript ?? "";
+        if (r.isFinal) finalText += t;
+        else interimText += t;
+      }
+      if (interimText) {
+        lastInterimRef.current = interimText;
+        setInterim(interimText);
+      }
+      if (finalText) {
+        lastInterimRef.current = "";
+        setInterim("");
+        const f = finalText.trim();
+        if (f) {
+          setRecognized((prev) => (prev ? `${prev} ${f}` : f));
+          onFinalRef.current(f);
+        }
+      }
     };
     rec.onend = () => {
-      setListening(false);
-      stopMeter();
+      // 用户停太快导致残留的 interim 未转 final：当作已确认并入，避免丢字
+      if (lastInterimRef.current) {
+        const t = lastInterimRef.current.trim();
+        lastInterimRef.current = "";
+        if (t) setRecognized((prev) => (prev ? `${prev} ${t}` : t));
+      }
+      setInterim("");
+      if (listeningRef.current) {
+        // continuous 模式下浏览器会自动结束，用户未主动停止则静默重启，实现"点一次说完整段"
+        try {
+          rec.start();
+        } catch {
+          /* noop */
+        }
+      } else {
+        setListening(false);
+        stopMeter();
+      }
     };
     rec.onerror = () => {
+      listeningRef.current = false;
       setListening(false);
       stopMeter();
     };
     recRef.current = rec;
+    listeningRef.current = true;
     try {
       rec.start();
       setListening(true);
@@ -151,6 +196,7 @@ export function useVoiceInput(onFinalText: (text: string) => void) {
   }, [startMeter, stopMeter]);
 
   const stop = useCallback(() => {
+    listeningRef.current = false;
     try {
       recRef.current?.stop();
     } catch {
@@ -173,7 +219,7 @@ export function useVoiceInput(onFinalText: (text: string) => void) {
     [stopMeter],
   );
 
-  return { supported, listening, volume, start, stop };
+  return { supported, listening, volume, recognized, interim, start, stop };
 }
 
 /** 语音播报：speak(text) / cancel() */

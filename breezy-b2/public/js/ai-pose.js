@@ -1264,19 +1264,34 @@ const CFG_BAIWEI = {
   inHint: '已摆到最大幅度，回中再摆',
 };
 
+// 记录最近一次冲拳的冲击侧（'L' | 'R'）：exit 只看该侧是否收拳至腰间，避免另一侧在腰间导致立即复位误计
+let zuanquanSide = null;
 const CFG_ZUANQUAN = {
   holdMs: 300, gapMs: 1500,
-  // 左臂前推（肘≥150 且手离髋≥0.50）；左臂屈肘≤45 后解除
-  enter: m => m.elbL !== null && m.elbL >= 150 && m.handHip >= 0.50,
-  exit: m => m.elbL !== null && m.elbL <= 45,
+  // 任一侧拳向前冲出（肘≥150 且手离髋≥0.50）；冲击侧肘角回到 <110（收拳至腰间）才复位，允许左右交替连续计次
+  // 旧版 exit 要求肘≤45，收拳至腰间仅约 90°，永远达不到 → 第一次计数后状态机卡死，次数再也涨不上去
+  enter: m => {
+    if (m.handHip === null || m.handHip < 0.50) return false;
+    const l = m.elbL, r = m.elbR;
+    if (l !== null && l >= 150 && (r === null || l >= r)) { zuanquanSide = 'L'; return true; }
+    if (r !== null && r >= 150 && (l === null || r > l)) { zuanquanSide = 'R'; return true; }
+    return false;
+  },
+  exit: m => {
+    const s = zuanquanSide;
+    if (s === 'L') return m.elbL !== null && m.elbL < 110;
+    if (s === 'R') return m.elbR !== null && m.elbR < 110;
+    return false;
+  },
   judge: m => {
     const out = [];
-    if (m.elbR !== null && m.elbR < 140) out.push({ text: '右臂在正前方伸直（不扣分）', minus: 0 });
+    const pushElb = zuanquanSide === 'L' ? m.elbL : m.elbR;
+    if (pushElb !== null && pushElb < 165) out.push({ text: '冲拳的手臂再伸直些（不扣分）', minus: 0 });
     if (m.feetRatio !== null && m.feetRatio < 0.75) out.push({ text: '马步再开大些（不扣分）', minus: 0 });
     return out;
   },
-  prompt: () => '左拳向前缓慢推出，力达拳面',
-  inHint: '左拳已出，旋腕收回再发右拳',
+  prompt: () => '一拳向前缓慢推出，力达拳面，左右交替',
+  inHint: '冲拳到位，旋腕收回，换另一拳',
 };
 
 function evalShediao(lm) { return bjStep('左右开弓似射雕', computeMetrics(lm), CFG_SHEDIAO); }

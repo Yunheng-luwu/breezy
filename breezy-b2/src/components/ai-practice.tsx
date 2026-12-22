@@ -63,7 +63,7 @@ declare global {
 type Phase = "idle" | "loading" | "running" | "error";
 
 // 带版本串：引擎改动后强制浏览器重新拉取，避免旧缓存导致自适应逻辑不生效
-const AI_SCRIPT_SRC = "/js/ai-pose.js?v=20261222b";
+const AI_SCRIPT_SRC = "/js/ai-pose.js?v=20261222c";
 
 // 测量模式：URL 带 ?posebug=1 时才在界面上暴露识别读数，正常演示不显示
 const POSE_DEBUG =
@@ -133,7 +133,10 @@ type VoiceCmd =
   | "prev"
   | "mute"
   | "unmute"
-  | "finish";
+  | "finish"
+  | "slow"
+  | "fast"
+  | "normalSpeed";
 
 /**
  * 语音指令白名单解析：只认固定口令，安全词（疼/晕/停下…）最高优先级。
@@ -148,14 +151,20 @@ function parseVoiceCommand(raw: string): { cmd: VoiceCmd; label: string } | null
   if (/(停止|结束|别练|停了|不练了|暂停|停一下|稍停|歇一下|歇一歇|停一停|先停)/.test(t)) return { cmd: "stop", label: "停止" };
   if (/(重来|再练|重新|再来一遍|再来一次|再做一遍)/.test(t))
     return { cmd: "restart", label: "重来" };
-  if (/(下一式|下一个|下式|往后|后面一式)/.test(t)) return { cmd: "next", label: "下一式" };
-  if (/(上一式|上一个|上式|往前|前面一式|回到上)/.test(t)) return { cmd: "prev", label: "上一式" };
+  if (/(下一个动作|下个动作|换个动作|换动作|下一式|下一个|下式|往后|后面一式)/.test(t)) return { cmd: "next", label: "下一个动作" };
+  if (/(上一个动作|上个动作|回到上一个|上一式|上一个|上式|往前|前面一式|回到上)/.test(t)) return { cmd: "prev", label: "上一个动作" };
   if (/(静音|关声音|闭嘴|别说话|语音关|关掉语音|关闭语音)/.test(t))
     return { cmd: "mute", label: "静音" };
   if (/(开声音|语音开|打开声音|大声点|开启语音|打开语音)/.test(t))
     return { cmd: "unmute", label: "开声音" };
   if (/(完成|整套结束|练完了|结束整套|全部完成)/.test(t))
     return { cmd: "finish", label: "完成整套" };
+  if (/(慢一点|慢一些|慢些|慢点|放慢|减速|慢一下)/.test(t))
+    return { cmd: "slow", label: "放慢示范" };
+  if (/(快一点|快一些|快些|快点|加快|加速|快一下)/.test(t))
+    return { cmd: "fast", label: "加快示范" };
+  if (/(正常速度|原速|常速|一倍速|1倍速|恢复速度|正常语速)/.test(t))
+    return { cmd: "normalSpeed", label: "正常速度" };
   return null;
 }
 
@@ -178,6 +187,7 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const demoVideoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const runToken = useRef(0);
   const bestScoreRef = useRef(0);
@@ -226,6 +236,17 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
   const [voiceErr, setVoiceErr] = useState<string | null>(null);
   const micOnRef = useRef(micOn);
   micOnRef.current = micOn;
+  // 示范视频倍速：语音「慢一点/快一点」调节，0.5×~1.5×，默认 1×；换式时视频 key 变化会重挂载，需 effect 重新应用
+  const [playbackRate, setPlaybackRate] = useState(1);
+  const playbackRateRef = useRef(playbackRate);
+  playbackRateRef.current = playbackRate;
+  useEffect(() => {
+    if (demoVideoRef.current) demoVideoRef.current.playbackRate = playbackRate;
+  }, [playbackRate, action]);
+  // 语音提示词按模式区分：单式无切换功能，不提示下一个动作/上一个动作/完成，避免说了被拒
+  const voiceHint = routine
+    ? "开始/停止/下一个动作/上一个动作/重来/慢一点/快一点/静音/完成"
+    : "开始/停止/重来/慢一点/快一点/静音";
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const lastCmdAtRef = useRef(0);
   const lastNoMatchAtRef = useRef(0);
@@ -475,6 +496,15 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
     if (phaseRef.current === "running") window.AIPose?.setAction(name);
   };
 
+  // 单式模式：顶部目录（URL ?move=）切换时，AI 跟练区同步切到选中式子。
+  // useState 只取初始值，prop 变化不会自动更新 state，必须显式同步，否则目录点了没反应。
+  useEffect(() => {
+    if (routine || !defaultMove) return;
+    if (defaultMove === actionRef.current) return;
+    changeAction(defaultMove);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [defaultMove, routine]);
+
   // ---- 整套模式：一次识别逐式推进，只换示范视频与该式阈值，摄像头不关 ----
   const moveIdx = moves.findIndex((m) => m.name === action);
   const moveIdxRef = useRef(moveIdx);
@@ -551,9 +581,41 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
   const finishRoutineRef = useRef(finishRoutine);
   finishRoutineRef.current = finishRoutine;
 
+  /** 关切语音播报：播前暂停识别避免 continuous 压制 speechSynthesis 导致失声，播完恢复识别 */
+  const speakCare = useCallback((text: string) => {
+    if (!voiceOnRef.current || typeof window === "undefined" || !window.speechSynthesis) return;
+    if (micOnRef.current) {
+      pausedForSpeechRef.current = true;
+      try {
+        recognitionRef.current?.stop?.();
+      } catch {
+        /* noop */
+      }
+    }
+    try {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "zh-CN";
+      u.rate = elderModeRef.current ? 0.82 : 1.0;
+      u.onend = () => {
+        if (micOnRef.current) {
+          pausedForSpeechRef.current = false;
+          try {
+            recognitionRef.current?.start?.();
+          } catch {
+            /* noop */
+          }
+        }
+      };
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+    } catch {
+      /* 忽略播报失败 */
+    }
+  }, []);
+
   /** 执行语音指令（白名单）：只联动现有 handler，不引入新控制路径；经 execRef 暴露给识别回调 */
   const execVoiceCommand = (cmd: VoiceCmd, label: string) => {
-    // 单式模式下，整套专属指令（下一式/上一式/完成整套）不执行，给明确提示而非"语音指令：xxx"的假反馈
+    // 单式模式下，整套专属指令（下一个动作/上一个动作/完成整套）不执行，给明确提示而非"语音指令：xxx"的假反馈
     if (!routine && ["next", "prev", "finish"].includes(cmd)) {
       setStatus(`🎙「${label}」仅整套带练可用，单式练习可点上方动作列表切换`);
       return;
@@ -564,7 +626,10 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
       case "safety":
         if (!voiceOnRef.current) vibrate(120);
         stop();
-        setStatus("⚠️ 已停止：听到不适，请休息，症状持续请及时就医");
+        setStatus("⚠️ 已停止：听到您说不适，已为您停练，请休息");
+        speakCare(
+          "您还好吗？已经为您停下了。请先坐下休息，喝点温水。如果不适的症状持续，请一定及时就医，不要勉强继续练习。",
+        );
         break;
       case "start":
         if (!running) void start();
@@ -596,6 +661,25 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
         break;
       case "finish":
         if (routine) finishRoutine();
+        break;
+      case "slow": {
+        const next = Math.max(0.5, +(playbackRateRef.current - 0.25).toFixed(2));
+        playbackRateRef.current = next;
+        setPlaybackRate(next);
+        setStatus(`🐢 示范视频放慢到 ${next} 倍速，说「快一点」可调快、「正常速度」恢复`);
+        break;
+      }
+      case "fast": {
+        const next = Math.min(1.5, +(playbackRateRef.current + 0.25).toFixed(2));
+        playbackRateRef.current = next;
+        setPlaybackRate(next);
+        setStatus(`🐇 示范视频加快到 ${next} 倍速，说「慢一点」可调慢`);
+        break;
+      }
+      case "normalSpeed":
+        playbackRateRef.current = 1;
+        setPlaybackRate(1);
+        setStatus("示范视频已恢复正常速度（1 倍速）");
         break;
     }
   };
@@ -652,7 +736,7 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
           if (now - lastNoMatchAtRef.current > 2500) {
             lastNoMatchAtRef.current = now;
             const snippet = final.replace(/[\s，。,.!?！？、~～…]/g, "").slice(0, 8);
-            setStatus(`🎙 未识别到指令${snippet ? `「${snippet}」` : ""}，可说：开始/停止/下一式/慢一点/静音`);
+            setStatus(`🎙 未识别到指令${snippet ? `「${snippet}」` : ""}，可说：${voiceHint}`);
           }
         }
       }
@@ -697,7 +781,7 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
       rec.start();
       setMicOn(true);
       setVoiceErr(null);
-      setStatus("🎙 语音指令已开启：说「开始/停止/下一式/静音」，不适说「停下」");
+      setStatus(`🎙 语音指令已开启：说「${voiceHint}」，不适说「停下」`);
     } catch {
       micOnRef.current = false;
       setVoiceErr("启动语音识别失败，请重试");
@@ -750,13 +834,14 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
         </div>
 
         <p className="rounded-md bg-muted/50 px-3 py-1.5 text-xs leading-relaxed text-muted-foreground">
-          🎙 隐私说明：视频与语音均在本地处理，不上传、不写盘；语音只匹配白名单指令（开始/停止/下一式/静音…），不做自由对话。感到不适说「停下」立即停止。
+          🎙 隐私说明：视频与语音均在本地处理，不上传、不写盘；语音只匹配白名单指令（{voiceHint}…），不做自由对话。感到不适说「停下」立即停止。
         </p>
 
         <div className="grid gap-3 md:grid-cols-[0.9fr_1.35fr]">
           {/* 示范视频 */}
           <div className="relative overflow-hidden rounded-lg border bg-black">
             <video
+              ref={demoVideoRef}
               key={current.video}
               src={`/anims/${current.video}`}
               className="aspect-[4/3] h-full w-full object-cover"
@@ -769,6 +854,11 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
             <span className="pointer-events-none absolute left-3 top-3 rounded bg-black/55 px-2 py-0.5 text-xs text-white">
               示范 · {current.name}
             </span>
+            {playbackRate !== 1 && (
+              <span className="pointer-events-none absolute right-3 top-3 rounded bg-amber-500/90 px-2 py-0.5 text-xs font-semibold text-white shadow">
+                {playbackRate}×
+              </span>
+            )}
           </div>
 
           {/* 摄像头 + 骨架叠加 */}
@@ -922,7 +1012,7 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
                 ? "border-primary/50 bg-primary/10 text-primary hover:bg-primary/20"
                 : "border-muted-foreground/30 text-muted-foreground hover:bg-muted",
             )}
-            title="语音指令：开始/停止/下一式/上一式/重来/静音/完成；不适说「停下」"
+            title={`语音指令：${voiceHint}；不适说「停下」`}
           >
             {micOn ? "🎙 聆听中" : "🎙 语音指令"}
           </button>

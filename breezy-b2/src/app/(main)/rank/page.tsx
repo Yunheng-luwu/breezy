@@ -43,24 +43,36 @@ export default async function RankPage({
   const validCat = CATS.some((c) => c.key === cat) ? cat : "all";
 
   const where = validCat === "all" ? "" : "WHERE ps.category = ?";
-  const rows = await query<ScoreRow>(
+  const all = await query<ScoreRow>(
     `SELECT ps.action, ps.category, ps.score, ps.reps,
             DATE_FORMAT(ps.created_at, '%m-%d') AS date,
             COALESCE(u.name, '松友') AS user
      FROM practice_scores ps
      LEFT JOIN users u ON u.id = ps.user_id
      ${where}
-     ORDER BY ps.score DESC, ps.created_at ASC
-     LIMIT 8`,
+     ORDER BY ps.score DESC, ps.reps DESC, ps.created_at DESC
+     LIMIT 500`,
     validCat === "all" ? [] : [validCat],
   );
+  // 去重：每个用户每个动作只保留最佳成绩（分数最高；同分取次数最多），避免 1/3/5 次中间记录刷屏
+  const best = new Map<string, ScoreRow>();
+  for (const r of all) {
+    const key = `${r.user}__${r.action}`;
+    const ex = best.get(key);
+    if (!ex || r.score > ex.score || (r.score === ex.score && r.reps > ex.reps)) {
+      best.set(key, r);
+    }
+  }
+  const rows = Array.from(best.values())
+    .sort((a, b) => b.score - a.score || b.reps - a.reps)
+    .slice(0, 8);
 
   return (
     <div className="space-y-6">
       <PageHero
         img="/img/banners/rank.jpg"
         title="排行榜"
-        subtitle="全服动作评分 · 每日更新"
+        subtitle="登录后完成 AI 跟练动作，成绩自动计入排行榜 · 每人每动作取最佳成绩"
       />
 
       {/* 分类 tab */}

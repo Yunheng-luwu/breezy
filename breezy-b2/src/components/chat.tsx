@@ -236,13 +236,33 @@ export function Chat({ initialText }: { initialText?: string }) {
 
   // ---- 语音交互（浏览器原生 Web Speech API，纯前端，优雅降级）----
   const [autoSpeak, setAutoSpeak] = useState(false);
+  const micBaseRef = useRef(""); // 录音开始时输入框已有内容的快照，避免实时识别冲掉手动输入
+  const wasMicListeningRef = useRef(false);
   const {
     supported: micSupported,
     listening: micListening,
     volume: micVolume,
+    recognized: micRecognized,
+    interim: micInterim,
     start: micStart,
     stop: micStop,
-  } = useVoiceInput((t) => setInput((prev) => (prev ? `${prev} ${t}` : t)));
+  } = useVoiceInput(() => {}); // 实时显示走 recognized/interim 派生，停止时统一写回 input
+  // 录音中实时显示「原有内容 + 已确认 + 临时识别」，不写入 input state 以免与用户编辑冲突
+  const micDisplay = micListening
+    ? [micBaseRef.current, micRecognized, micInterim].filter(Boolean).join(" ")
+    : input;
+  // 录音结束（下降沿）时把已确认文本合并回 input，用户可继续编辑再发送
+  useEffect(() => {
+    if (wasMicListeningRef.current && !micListening) {
+      const finalText = [micBaseRef.current, micRecognized].filter(Boolean).join(" ");
+      setInput(finalText);
+    }
+    wasMicListeningRef.current = micListening;
+  }, [micListening, micRecognized]);
+  const handleMicStart = () => {
+    micBaseRef.current = input;
+    micStart();
+  };
   const { supported: speakSupported, speaking, speak, cancel: speakCancel } = useSpeech();
 
   const transport = useMemo(
@@ -728,7 +748,7 @@ export function Chat({ initialText }: { initialText?: string }) {
         </div>
         <div className="flex items-end gap-2">
           <Textarea
-            value={input}
+            value={micDisplay}
             onChange={(e) => setInput(e.target.value)}
             placeholder="说说你最近的感受，例如「最近总失眠、容易烦躁」…"
             className="min-h-[44px] resize-none"
@@ -745,7 +765,7 @@ export function Chat({ initialText }: { initialText?: string }) {
               type="button"
               variant="outline"
               size="icon"
-              onClick={micListening ? micStop : micStart}
+              onClick={micListening ? micStop : handleMicStart}
               title={micListening ? "停止录音" : "语音输入"}
               className={
                 micListening
