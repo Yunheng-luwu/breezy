@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Bell } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -23,7 +23,43 @@ interface NotifyData {
   meds: MedItem[];
 }
 
-/** 全局提醒铃铛：今日待办 / 待服药物，mount 时拉取一次；支持拖动并记住位置 */
+/** 播放提示音（钢琴 C5 连播 3 次），长辈也能听清 */
+function playChime() {
+  try {
+    for (let i = 0; i < 3; i++) {
+      setTimeout(() => {
+        try {
+          const a = new Audio("/audio/piano/C5.mp3");
+          a.volume = 0.9;
+          a.play().catch(() => {});
+        } catch {
+          /* 忽略音频播放失败 */
+        }
+      }, i * 380);
+    }
+  } catch {
+    /* 忽略 */
+  }
+}
+
+/** 触发一条到点提醒：系统通知 + 提示音 + 震动 */
+function fireNotify(text: string) {
+  if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+    try {
+      new Notification("松序提醒", { body: `该做：${text} 了` });
+    } catch {
+      /* 忽略通知失败 */
+    }
+  }
+  playChime();
+  try {
+    navigator.vibrate?.([400, 150, 400, 150, 400]);
+  } catch {
+    /* 忽略震动失败 */
+  }
+}
+
+/** 全局提醒铃铛：今日待办 / 待服药物，每 30 秒轮询；到点自动提醒；支持拖动并记住位置 */
 export function NotifyBell() {
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<NotifyData>({ todos: [], meds: [] });
@@ -40,15 +76,48 @@ export function NotifyBell() {
     sy: 0,
   });
   const suppressClickRef = useRef(false);
+  /** 已提醒过的事项 id，避免重复响铃 */
+  const notifiedRef = useRef<Set<number>>(new Set());
+  /** 首次加载标记：首次只标记不发声，避免一进来就补响已过期事项 */
+  const initedRef = useRef(false);
+
+  const refreshAndCheck = useCallback(async () => {
+    try {
+      const r = await fetch("/api/notifications");
+      const j = await r.json();
+      if (!j?.ok || !j.data) return;
+      setData(j.data);
+      const now = new Date();
+      const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(
+        now.getMinutes(),
+      ).padStart(2, "0")}`;
+      const items: { id: number; text: string; time?: string }[] = [
+        ...j.data.todos.map((t: TodoItem) => ({ id: t.id, text: t.text, time: t.time })),
+        ...j.data.meds.map((m: MedItem) => ({ id: m.id, text: m.name, time: m.time })),
+      ];
+      const firstLoad = !initedRef.current;
+      initedRef.current = true;
+      for (const x of items) {
+        if (x.time && x.time <= hhmm && !notifiedRef.current.has(x.id)) {
+          notifiedRef.current.add(x.id);
+          // 首次加载只标记不响：已过期的事项不补响，避免刷新骚扰
+          if (!firstLoad) fireNotify(x.text);
+        }
+      }
+    } catch {
+      /* 忽略拉取失败 */
+    }
+  }, []);
 
   useEffect(() => {
-    fetch("/api/notifications")
-      .then((r) => r.json())
-      .then((j) => {
-        if (j?.ok && j.data) setData(j.data);
-      })
-      .catch(() => {});
-  }, []);
+    refreshAndCheck();
+    // 请求系统通知权限；若浏览器静默拒绝，用户点击铃铛时会再请求
+    if (typeof Notification !== "undefined" && Notification.permission === "default") {
+      Notification.requestPermission().catch(() => {});
+    }
+    const id = setInterval(refreshAndCheck, 30000);
+    return () => clearInterval(id);
+  }, [refreshAndCheck]);
 
   // 恢复上次拖到的位置（越界时拉回视口内）
   useEffect(() => {
@@ -154,6 +223,10 @@ export function NotifyBell() {
           if (suppressClickRef.current) {
             suppressClickRef.current = false;
             return;
+          }
+          // 在用户手势内请求通知权限，授权成功率更高
+          if (typeof Notification !== "undefined" && Notification.permission === "default") {
+            Notification.requestPermission().catch(() => {});
           }
           setOpen((v) => !v);
         }}

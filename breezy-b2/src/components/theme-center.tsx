@@ -14,8 +14,7 @@ export function ThemeCenter({
   open: boolean;
   onClose: () => void;
 }) {
-  const { theme, themes, setTheme } = useTheme();
-  const [depth, setDepth] = useState(60);
+  const { theme, themes, setTheme, depth, setDepth } = useTheme();
 
   return (
     <Modal open={open} onClose={onClose} title="主题中心" wide>
@@ -26,12 +25,9 @@ export function ThemeCenter({
       {/* 预览效果：全部使用语义类，切换主题时实时变色 */}
       <div className="mb-5 rounded-xl border bg-card/60 p-4">
         <p className="mb-3 text-xs font-medium text-muted-foreground">
-          预览效果 · 拖动滑块调节演示浓度
+          拖动滑块调节全站颜色浓度（即时生效，自动保存）
         </p>
-        <div
-          className="flex flex-wrap items-center gap-4"
-          style={{ filter: `saturate(${depth}%)` }}
-        >
+        <div className="flex flex-wrap items-center gap-4">
           <button
             type="button"
             className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm"

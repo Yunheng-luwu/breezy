@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 // 防闪烁：在 React 水合前，先把已保存的主题写入 <html>，
 // 保证首帧 CSS 变量就是用户上次选择的主题。
-const noFlashScript = `(function(){try{var t=localStorage.getItem('breezy-theme')||'ink';var d={night:1};var r=document.documentElement;r.setAttribute('data-theme',t);r.style.colorScheme=d[t]?'dark':'light';r.classList.toggle('dark',!!d[t]);}catch(e){}})();`;
+const noFlashScript = `(function(){try{var t=localStorage.getItem('breezy-theme')||'ink';var dp=parseInt(localStorage.getItem('breezy-theme-depth'),10);if(!(dp>=0&&dp<=100))dp=100;var d={night:1};var r=document.documentElement;r.setAttribute('data-theme',t);r.style.colorScheme=d[t]?'dark':'light';r.classList.toggle('dark',!!d[t]);if(dp!==100)r.style.filter='saturate('+dp+'%)';}catch(e){}})();`;
 
 export default function RootLayout({
   children,

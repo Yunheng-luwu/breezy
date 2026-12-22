@@ -20,6 +20,15 @@ export const DEFAULT_THEME = "ink";
 
 export const STORAGE_KEY = "breezy-theme";
 
+/** 全站颜色浓度：100=原色，调低变淡（护眼），存 localStorage 刷新保持 */
+export const STORAGE_KEY_DEPTH = "breezy-theme-depth";
+export const DEFAULT_DEPTH = 100;
+
+export function getDepth(value: string | null | undefined): number {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 && n <= 100 ? Math.round(n) : DEFAULT_DEPTH;
+}
+
 export const themes: ThemeOption[] = [
   {
     value: "ink",
