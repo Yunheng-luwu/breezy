@@ -308,6 +308,8 @@ const Speech = {
   lastHintText: '',
   lastHintAt: 0,
   HINT_THROTTLE_MS: 6000,   // 同一提示至少间隔 6 秒，避免每帧刷屏
+  rate: 1.05,               // 语速：长辈模式下调慢
+  repeat: false,            // 长辈模式：每条口令播两遍
   init() {
     if (!('speechSynthesis' in window)) { this.enabled = false; return; }
     // 部分浏览器语音列表异步加载，监听一次即可
@@ -320,6 +322,11 @@ const Speech = {
     this.enabled = !!v;
     if (!v) this.cancel();
   },
+  setRate(r) {
+    const n = Number(r);
+    if (!isNaN(n) && n >= 0.5 && n <= 2) this.rate = n;
+  },
+  setRepeat(v) { this.repeat = !!v; },
   cancel() {
     this.queue.length = 0;
     this.speaking = false;
@@ -347,7 +354,7 @@ const Speech = {
     u.lang = 'zh-CN';
     const v = this.pickVoice();
     if (v) u.voice = v;
-    u.rate = 1.05;
+    u.rate = this.rate || 1.05;
     u.pitch = 1;
     u.onend = () => { if (this.queue.length) this.next(); else { this.speaking = false; if (this.subtitleCb) { try { this.subtitleCb(null); } catch (e) { /* noop */ } } } };
     u.onerror = () => { if (this.queue.length) this.next(); else { this.speaking = false; if (this.subtitleCb) { try { this.subtitleCb(null); } catch (e) { /* noop */ } } } };
@@ -365,6 +372,7 @@ const Speech = {
       this.queue = this.queue.filter((q) => q.priority <= p);
     }
     this.queue.push({ text, priority: p });
+    if (this.repeat) this.queue.push({ text, priority: p });
     if (!this.speaking) this.next();
   },
   // 低优先级实时提示：内容变了且距上次足够久才播，避免噪音
@@ -1656,4 +1664,7 @@ window.AIPose = {
   setVoiceEnabled(v) {
     Speech.setEnabled(v);
   },
+  // 长辈模式：语速 / 重复两遍
+  setRate(r) { if (Speech) Speech.setRate(r); },
+  setRepeat(v) { if (Speech) Speech.setRepeat(v); },
 };

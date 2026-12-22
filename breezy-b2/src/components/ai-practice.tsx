@@ -38,6 +38,8 @@ interface AIPoseEngine {
   stop: () => void;
   setAction: (name: string) => void;
   setVoiceEnabled?: (v: boolean) => void;
+  setRate?: (r: number) => void;
+  setRepeat?: (v: boolean) => void;
   diag?: () => {
     running: boolean;
     delegate: string;
@@ -61,7 +63,7 @@ declare global {
 type Phase = "idle" | "loading" | "running" | "error";
 
 // 带版本串：引擎改动后强制浏览器重新拉取，避免旧缓存导致自适应逻辑不生效
-const AI_SCRIPT_SRC = "/js/ai-pose.js?v=20261101";
+const AI_SCRIPT_SRC = "/js/ai-pose.js?v=20261222";
 
 // 测量模式：URL 带 ?posebug=1 时才在界面上暴露识别读数，正常演示不显示
 const POSE_DEBUG =
@@ -199,6 +201,19 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
   // 语音复述：远处跟练时听提示（默认开启）
   const [voiceOn, setVoiceOn] = useState(true);
   const [subtitle, setSubtitle] = useState<string | null>(null);
+  // 长辈模式：语速 0.85、口令重复两遍、字号放大（纯增强，不卡流程）
+  const [elderMode, setElderMode] = useState(false);
+  const elderModeRef = useRef(elderMode);
+  elderModeRef.current = elderMode;
+  // 静音时震动反馈（不依赖语音）
+  const vibrate = (ms: number) => {
+    try { navigator.vibrate?.(ms); } catch { /* noop */ }
+  };
+  // 练前提示 / 收功提示：纯提示横幅，不拦截、不卡流程，几秒后自动消失
+  const preTipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closingTipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [preTip, setPreTip] = useState(false);
+  const [closingTip, setClosingTip] = useState(false);
   // 单式完成弹窗：分数 + 本次练习累计扣分点
   const [singleResult, setSingleResult] = useState<{ score: number; reps: number; problems: string[] } | null>(null);
   const practiceProblemsRef = useRef<string[]>([]);
@@ -257,6 +272,8 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
     setPhase("idle");
     reportScore(action);
     setStatus("已停止，可重新开启摄像头");
+    if (preTipTimer.current) { clearTimeout(preTipTimer.current); preTipTimer.current = null; }
+    setPreTip(false);
   }, [action, releaseCamera, reportScore]);
 
   const start = useCallback(async () => {
@@ -335,6 +352,8 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
           }
           setRep(n);
           if (typeof target === "number" && target > 0) setTargetRep(target);
+          // 静音模式：计次时震动反馈（语音关时仍能感知到完成一次）
+          if (!voiceOnRef.current && n > 0) vibrate(30);
           reportScore(actionRef.current);
           // 整套模式：做够该式目标次数 → 自动记录成绩并切到下一式（引擎换式时阈值与计次自动重置）
           if (
@@ -384,6 +403,13 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
       setPhase("running");
       setStatus("AI 已就绪，请全身入镜");
       engine.setVoiceEnabled?.(voiceOnRef.current);
+      // 长辈模式：语速放慢、口令重复两遍（运行中切换也即时生效）
+      engine.setRate?.(elderModeRef.current ? 0.85 : 1.05);
+      engine.setRepeat?.(elderModeRef.current);
+      // 练前提示（纯提示不拦截）：列出建议，几秒后自动消失，不影响开始练习
+      if (preTipTimer.current) clearTimeout(preTipTimer.current);
+      setPreTip(true);
+      preTipTimer.current = setTimeout(() => setPreTip(false), 7000);
       // 自适应诊断：连续检不出人体时把引擎读数（后端/分辨率/帧数）同步到状态栏，
       // 让用户能自行判断是站太近、光线不足，还是推理后端降级了
       if (diagTimer.current) clearInterval(diagTimer.current);
@@ -461,6 +487,18 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
   /** 整套完成：停识别并出汇总，异步触发 AI 教练纠错 */
   const finishRoutine = () => {
     recordResult();
+    // 收功提示（纯提示不阻塞）：建议静站呼吸 10 秒，汇总照常立即显示，用户可随时操作
+    if (voiceOnRef.current && typeof window !== "undefined" && window.speechSynthesis) {
+      try {
+        const u = new SpeechSynthesisUtterance("练习完成，建议静站深呼吸十秒收功");
+        u.lang = "zh-CN";
+        u.rate = elderModeRef.current ? 0.85 : 1.05;
+        window.speechSynthesis.speak(u);
+      } catch { /* 忽略播报失败 */ }
+    }
+    if (closingTipTimer.current) clearTimeout(closingTipTimer.current);
+    setClosingTip(true);
+    closingTipTimer.current = setTimeout(() => setClosingTip(false), 10000);
     stop();
     const finalResults = { ...resultsRef.current };
     setSummary(finalResults);
@@ -504,6 +542,7 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
     const running = phaseRef.current === "running" || phaseRef.current === "loading";
     switch (cmd) {
       case "safety":
+        if (!voiceOnRef.current) vibrate(120);
         stop();
         setStatus("⚠️ 已停止：听到不适，请休息，症状持续请及时就医");
         break;
@@ -657,7 +696,7 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
 
   return (
     <Card className="overflow-hidden border-primary/20">
-      <CardContent className="space-y-4 pt-6">
+      <CardContent className={cn("space-y-4 pt-6", elderMode && "[&_button]:text-base")}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-brush text-xl text-ink">
             {routine ? "整套 AI 带练" : "AI 摄像头跟练"}
@@ -716,6 +755,16 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
                     ? "首次加载模型约需数秒"
                     : "画面只在本地推理，不会上传服务器"}
                 </p>
+              </div>
+            )}
+            {phase === "running" && preTip && (
+              <div className="pointer-events-none absolute left-1/2 top-3 z-10 max-w-[88%] -translate-x-1/2 rounded-lg bg-amber-500/90 px-3 py-1.5 text-center text-xs font-medium text-white shadow backdrop-blur">
+                💡 建议全身入镜、光线充足、环境安静；识别不准可后退调整，感到不适请随时停下
+              </div>
+            )}
+            {phase === "running" && rep > 0 && (
+              <div className="pointer-events-none absolute bottom-16 left-1/2 -translate-x-1/2 select-none text-6xl font-bold text-white/25">
+                {rep}
               </div>
             )}
             <div className="absolute right-3 top-3 rounded-lg bg-black/55 px-3 py-2 text-right text-white backdrop-blur">
@@ -837,6 +886,25 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
             {micOn ? "🎙 聆听中" : "🎙 语音指令"}
           </button>
 
+          <button
+            type="button"
+            onClick={() => {
+              const next = !elderMode;
+              setElderMode(next);
+              window.AIPose?.setRate?.(next ? 0.85 : 1.05);
+              window.AIPose?.setRepeat?.(next);
+            }}
+            className={cn(
+              "rounded-lg border px-3 py-2 text-sm transition",
+              elderMode
+                ? "border-amber-500/50 bg-amber-500/10 text-amber-600 hover:bg-amber-500/20"
+                : "border-muted-foreground/30 text-muted-foreground hover:bg-muted",
+            )}
+            title="语速放慢、口令重复两遍、按钮文字放大"
+          >
+            {elderMode ? "👴 长辈模式开" : "👴 长辈模式"}
+          </button>
+
           {routine && (
             <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
               <input
@@ -874,6 +942,11 @@ export function AiPracticeCore({ moves, defaultMove, routine = false }: AiPracti
         )}
 
         {/* 整套完成汇总 */}
+        {closingTip && (
+          <div className="rounded-lg border border-jade/40 bg-jade/10 px-3 py-2 text-sm text-jade">
+            🧘 收功建议：练习结束，建议静站深呼吸 10 秒再查看成绩（纯提示，可随时操作）
+          </div>
+        )}
         {summary && (
           <div className="rounded-xl border border-jade/40 bg-jade/5 p-4">
             <p className="font-medium text-ink">🎉 整套完成 · 各式最好成绩</p>
