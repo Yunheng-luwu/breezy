@@ -33,13 +33,85 @@ function getRecognitionCtor(): (new () => AnyRecognition) | null {
 export function useVoiceInput(onFinalText: (text: string) => void) {
   const [supported, setSupported] = useState(false);
   const [listening, setListening] = useState(false);
+  // 实时音量 0~1，用于驱动录音中的音波动画（让用户看到"正在听"）
+  const [volume, setVolume] = useState(0);
   const recRef = useRef<AnyRecognition | null>(null);
   // 用 ref 持有最新回调，避免重建 recognition
   const onFinalRef = useRef(onFinalText);
   onFinalRef.current = onFinalText;
+  // 音量采集：麦克风流 / AudioContext / rAF 句柄
+  const meterRef = useRef<{
+    stream: MediaStream | null;
+    ctx: AudioContext | null;
+    raf: number | null;
+  }>({ stream: null, ctx: null, raf: null });
 
   useEffect(() => {
     setSupported(!!getRecognitionCtor());
+  }, []);
+
+  /** 停止音量采集并释放麦克风（不影响 SpeechRecognition） */
+  const stopMeter = useCallback(() => {
+    const m = meterRef.current;
+    if (m.raf !== null) {
+      cancelAnimationFrame(m.raf);
+      m.raf = null;
+    }
+    if (m.stream) {
+      m.stream.getTracks().forEach((t) => t.stop());
+      m.stream = null;
+    }
+    if (m.ctx) {
+      m.ctx.close().catch(() => {});
+      m.ctx = null;
+    }
+    setVolume(0);
+  }, []);
+
+  /** 启动音量采集：并行 getUserMedia + AnalyserNode，计算 RMS 归一化到 0~1 */
+  const startMeter = useCallback(() => {
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) return;
+    navigator.mediaDevices
+      .getUserMedia({ audio: true })
+      .then((stream) => {
+        const Ctx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (!Ctx) return;
+        const ctx = new Ctx();
+        if (ctx.state === "suspended") ctx.resume().catch(() => {});
+        const source = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 256;
+        source.connect(analyser);
+        const m = meterRef.current;
+        m.stream = stream;
+        m.ctx = ctx;
+        const buf = new Uint8Array(analyser.fftSize);
+        let last = 0;
+        const loop = (t: number) => {
+          analyser.getByteTimeDomainData(buf);
+          let sum = 0;
+          for (let i = 0; i < buf.length; i++) {
+            const v = (buf[i] - 128) / 128;
+            sum += v * v;
+          }
+          let rms = Math.sqrt(sum / buf.length);
+          if (rms < 0.015) rms = 0; // 静音阈值：低于底噪则归零，避免无声时抖动
+          const vol = Math.min(1, rms * 3.5);
+          // 节流到 ~11fps，够用且不造成渲染压力
+          if (t - last > 90) {
+            last = t;
+            setVolume(vol);
+          }
+          m.raf = requestAnimationFrame(loop);
+        };
+        m.raf = requestAnimationFrame(loop);
+      })
+      .catch(() => {
+        // 拿不到麦克风（权限/与识别冲突）：降级为无音量，不影响识别本身
+        setVolume(0);
+      });
   }, []);
 
   const start = useCallback(() => {
@@ -51,6 +123,7 @@ export function useVoiceInput(onFinalText: (text: string) => void) {
     } catch {
       /* noop */
     }
+    stopMeter();
     const rec = new Ctor();
     rec.lang = "zh-CN";
     rec.continuous = false;
@@ -59,16 +132,23 @@ export function useVoiceInput(onFinalText: (text: string) => void) {
       const transcript = e.results?.[0]?.[0]?.transcript ?? "";
       if (transcript) onFinalRef.current(transcript.trim());
     };
-    rec.onend = () => setListening(false);
-    rec.onerror = () => setListening(false);
+    rec.onend = () => {
+      setListening(false);
+      stopMeter();
+    };
+    rec.onerror = () => {
+      setListening(false);
+      stopMeter();
+    };
     recRef.current = rec;
     try {
       rec.start();
       setListening(true);
+      startMeter();
     } catch {
       /* 已在运行 */
     }
-  }, []);
+  }, [startMeter, stopMeter]);
 
   const stop = useCallback(() => {
     try {
@@ -77,7 +157,8 @@ export function useVoiceInput(onFinalText: (text: string) => void) {
       /* noop */
     }
     setListening(false);
-  }, []);
+    stopMeter();
+  }, [stopMeter]);
 
   // 卸载时清理
   useEffect(
@@ -87,11 +168,12 @@ export function useVoiceInput(onFinalText: (text: string) => void) {
       } catch {
         /* noop */
       }
+      stopMeter();
     },
-    [],
+    [stopMeter],
   );
 
-  return { supported, listening, start, stop };
+  return { supported, listening, volume, start, stop };
 }
 
 /** 语音播报：speak(text) / cancel() */

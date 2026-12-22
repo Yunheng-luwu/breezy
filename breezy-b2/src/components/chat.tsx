@@ -239,6 +239,7 @@ export function Chat({ initialText }: { initialText?: string }) {
   const {
     supported: micSupported,
     listening: micListening,
+    volume: micVolume,
     start: micStart,
     stop: micStop,
   } = useVoiceInput((t) => setInput((prev) => (prev ? `${prev} ${t}` : t)));
@@ -746,9 +747,32 @@ export function Chat({ initialText }: { initialText?: string }) {
               size="icon"
               onClick={micListening ? micStop : micStart}
               title={micListening ? "停止录音" : "语音输入"}
-              className={micListening ? "border-red-400 text-red-500" : ""}
+              className={
+                micListening
+                  ? "relative border-red-500 bg-red-50 text-red-600 shadow-[0_0_0_3px_rgba(239,68,68,0.18)] animate-pulse"
+                  : ""
+              }
             >
-              <Mic className={`h-4 w-4 ${micListening ? "animate-pulse" : ""}`} />
+              {micListening ? (
+                <span className="flex h-4 items-end gap-[2px]">
+                  {[0, 1, 2, 3].map((i) => {
+                    // 静音时所有柱子等高（~4px），说话时随音量升高，加相位让跳动自然
+                    const h = Math.max(
+                      4,
+                      16 * (0.25 + micVolume * (0.55 + 0.45 * Math.abs(Math.sin(i * 1.7)))),
+                    );
+                    return (
+                      <span
+                        key={i}
+                        className="w-[3px] rounded-full bg-red-500"
+                        style={{ height: `${h}px`, transition: "height 90ms ease-out" }}
+                      />
+                    );
+                  })}
+                </span>
+              ) : (
+                <Mic className="h-4 w-4" />
+              )}
             </Button>
           )}
           {isLoading ? (
