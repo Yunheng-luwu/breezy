@@ -121,7 +121,7 @@ export function AcupointGrid({
         ))}
       </div>
 
-      <div className="grid auto-rows-fr gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid auto-rows-fr gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {list.map((p) => (
           <div
             key={p.name}
@@ -138,27 +138,27 @@ export function AcupointGrid({
               }
             }}
             className={cn(
-              "group flex h-full cursor-pointer flex-col overflow-hidden rounded-xl border bg-card text-center transition-colors hover:border-primary",
+              "group flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-border/60 bg-card text-center shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-primary hover:shadow-md",
               p.name === initialAcupoint && "border-primary ring-1 ring-primary/30",
             )}
           >
-            {/* 图区：统一线性图标圆标，贴合穴位且风格一致 */}
-            <div className="flex h-24 items-center justify-center border-b border-border/60 bg-secondary/35">
-              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary">
+            {/* 顶部图区：色块跟随当前主题 */}
+            <div className="flex h-24 items-center justify-center bg-primary/10">
+              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-card text-primary shadow-sm">
                 <AcuIcon name={p.name} fallback={p.icon} className="h-7 w-7" />
               </span>
             </div>
             <div className="flex flex-1 flex-col p-4">
               <p className="font-semibold text-ink">{p.name}</p>
               {p.tag && (
-                <span className="mx-auto mt-1 rounded-full bg-jade/10 px-2 py-0.5 text-[11px] text-jade">
+                <span className="mx-auto mt-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">
                   {p.tag}
                 </span>
               )}
               <p className="mt-2 line-clamp-2 flex-1 text-xs leading-relaxed text-muted-foreground">
                 {p.effect}
               </p>
-              <span className="mt-3 block w-full rounded-md border border-primary/30 py-1.5 text-xs text-primary transition-colors group-hover:bg-primary/5">
+              <span className="mt-3 block w-full rounded-full border border-primary/30 py-1.5 text-xs text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
                 开始按揉
               </span>
             </div>

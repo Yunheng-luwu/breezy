@@ -18,7 +18,8 @@ export default async function CarePage({
   searchParams?: { acupoint?: string };
 }) {
   const userId = await currentUserId();
-  const favorites = await getFavorites(userId);
+  // 未登录无收藏，短路避免无谓 DB 查询（本地无 DB 时也可正常预览）
+  const favorites = userId > 0 ? await getFavorites(userId) : [];
   const acuFavs = favorites
     .filter((f) => f.favType === "acupoint")
     .map((f) => f.targetName);

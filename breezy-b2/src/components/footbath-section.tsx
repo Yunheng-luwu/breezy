@@ -178,27 +178,27 @@ function FootbathCard({
       tabIndex={0}
       onClick={onView}
       onKeyDown={(e) => e.key === "Enter" && onView()}
-      className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-xl border bg-card text-center transition-colors hover:border-primary"
+      className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-border/60 bg-card text-center shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-primary hover:shadow-md"
     >
-      {/* 图区：同样收敛为淡青绿，不做大面积渐变 */}
-      <div className="flex h-16 items-center justify-center border-b border-border/60 bg-secondary/35 text-2xl">
+      {/* 顶部图区：色块跟随当前主题 */}
+      <div className="flex h-16 items-center justify-center bg-primary/10 text-2xl">
         {herbEmoji(f.name)}
       </div>
       <div className="flex flex-1 flex-col p-4">
         <p className="font-semibold text-ink">{f.name}</p>
         {f.effect && (
-          <span className="mx-auto mt-1 rounded-full bg-jade/10 px-2 py-0.5 text-[11px] text-jade">
+          <span className="mx-auto mt-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">
             {f.effect}
           </span>
         )}
         <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
           {f.herbs}
         </p>
-        <p className="mt-1 text-xs text-jade">
+        <p className="mt-1 text-xs text-primary">
           水温 {f.temp} · {f.duration}
         </p>
         <div className="mt-auto flex items-center gap-2 pt-3">
-          <span className="flex-1 rounded-md border border-primary/30 py-1.5 text-xs text-primary transition-colors group-hover:bg-primary/5">
+          <span className="flex-1 rounded-full border border-primary/30 py-1.5 text-xs text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
             开始泡脚
           </span>
           <span onClick={(e) => e.stopPropagation()} className="shrink-0">
