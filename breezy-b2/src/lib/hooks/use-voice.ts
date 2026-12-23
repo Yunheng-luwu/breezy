@@ -224,8 +224,15 @@ export function useVoiceInput(onFinalText: (text: string) => void) {
 
 /** 语音播报：speak(text) / cancel() */
 export function useSpeech() {
-  const supported = typeof window !== "undefined" && "speechSynthesis" in window;
+  // 不能在渲染期直接读 window（SSR 为 undefined、CSR 有值），
+  // 否则首屏 SSR/CSR 不一致触发 hydration error #418；
+  // 用 state + effect 延迟到水合后再检测，保持首屏一致。
+  const [supported, setSupported] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+
+  useEffect(() => {
+    setSupported(typeof window !== "undefined" && "speechSynthesis" in window);
+  }, []);
 
   const speak = useCallback(
     (text: string) => {
