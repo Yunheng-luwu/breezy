@@ -43,12 +43,6 @@ export const themes: ThemeOption[] = [
     swatches: ["#2EAD57", "#A7E8B8", "#ECF9F0"],
   },
   {
-    value: "twilight",
-    label: "暮光紫",
-    desc: "沉稳专注",
-    swatches: ["#7C5CFF", "#D1C7F7", "#F3F1FF"],
-  },
-  {
     value: "sun",
     label: "暖阳橙",
     desc: "温暖明亮",

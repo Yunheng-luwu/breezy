@@ -18,6 +18,8 @@ export function ThemeCenter({
   const { theme, themes, setTheme, depth, setDepth, custom, setCustomColor, clearCustom } =
     useTheme();
 
+  // 取色器面板是否展开（点击「自定义颜色」卡片切换）
+  const [customOpen, setCustomOpen] = useState(false);
   // 回显取色器当前色：从 computed style 读生效中的 HSL 变量并转 hex（含自定义覆盖）
   const [currentHex, setCurrentHex] = useState<Record<string, string>>({});
   useEffect(() => {
@@ -78,81 +80,6 @@ export function ThemeCenter({
         </div>
       </div>
 
-      {/* 自定义调色盘：取色即以内联 style 覆盖 CSS 变量，自动保存，可恢复 */}
-      <div className="mb-5 rounded-xl border bg-card/60 p-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs font-medium text-muted-foreground">
-            自定义颜色 —— 取色即生效并自动保存，覆盖当前主题
-          </p>
-          {Object.keys(custom).length > 0 && (
-            <button
-              type="button"
-              onClick={clearCustom}
-              className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:text-primary"
-            >
-              <RotateCcw className="h-3 w-3" />
-              恢复主题默认
-            </button>
-          )}
-        </div>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {PALETTE_ITEMS.map((it) => {
-            const hex = currentHex[it.key] ?? "#000000";
-            const overridden = !!custom[it.key];
-            return (
-              <div
-                key={it.key}
-                className={cn(
-                  "flex items-center gap-3 rounded-lg border bg-background/60 px-3 py-2",
-                  overridden ? "border-primary/40" : "border-border",
-                )}
-              >
-                <label
-                  className="relative h-7 w-7 shrink-0 cursor-pointer rounded-md border border-border shadow-sm"
-                  style={{ backgroundColor: hex }}
-                  title="点击取色"
-                >
-                  <input
-                    type="color"
-                    value={hex}
-                    onChange={(e) => setCustomColor(it.key, e.target.value)}
-                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                    aria-label={`自定义${it.label}`}
-                  />
-                </label>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium text-foreground">
-                    {it.label}
-                    {it.hint && (
-                      <span className="ml-1.5 text-[10px] font-normal text-muted-foreground">
-                        {it.hint}
-                      </span>
-                    )}
-                  </p>
-                  <p className="text-[10px] tabular-nums text-muted-foreground">{hex}</p>
-                </div>
-                {overridden && (
-                  <button
-                    type="button"
-                    onClick={() => setCustomColor(it.key, null)}
-                    className="shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                    title="清除此项，恢复主题默认"
-                    aria-label={`清除${it.label}自定义`}
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-        {Object.keys(custom).length > 0 && (
-          <p className="mt-2 text-[10px] text-muted-foreground">
-            已自定义 {Object.keys(custom).length} 项 · 背景类颜色的文字会自动适配深浅，保证可读
-          </p>
-        )}
-      </div>
-
       {/* 主题卡片 */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {themes.map((t) => {
@@ -197,10 +124,121 @@ export function ThemeCenter({
             </button>
           );
         })}
+
+        {/* 自定义颜色入口卡片（最后一格）：点击展开取色器 */}
+        <button
+          type="button"
+          onClick={() => setCustomOpen((v) => !v)}
+          className={cn(
+            "group relative overflow-hidden rounded-xl border-2 bg-card text-left transition-all",
+            customOpen
+              ? "border-primary shadow-md ring-2 ring-primary/30"
+              : "border-border hover:border-primary/50 hover:shadow-sm",
+          )}
+        >
+          <div
+            className="flex h-12 w-full items-center justify-center"
+            style={{
+              background:
+                "linear-gradient(90deg,#7C5CFF 0%,#FF6B9D 50%,#FF9500 100%)",
+            }}
+          >
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/85 text-primary shadow-sm">
+              <Palette className="h-4 w-4" />
+            </span>
+          </div>
+          <div className="p-3">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-semibold text-ink">自定义颜色</span>
+              {customOpen && (
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                  <Check className="h-3 w-3" />
+                </span>
+              )}
+            </div>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              {Object.keys(custom).length > 0
+                ? `已自定义 ${Object.keys(custom).length} 项`
+                : "自由取色 · 覆盖当前主题"}
+            </p>
+          </div>
+        </button>
       </div>
 
+      {/* 取色器面板：点击「自定义颜色」卡片后展开 */}
+      {customOpen && (
+        <div className="mt-3 rounded-xl border bg-card/60 p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-medium text-muted-foreground">
+              取色即生效并自动保存，覆盖当前主题；背景类颜色的文字会自动适配深浅
+            </p>
+            {Object.keys(custom).length > 0 && (
+              <button
+                type="button"
+                onClick={clearCustom}
+                className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:text-primary"
+              >
+                <RotateCcw className="h-3 w-3" />
+                恢复主题默认
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {PALETTE_ITEMS.map((it) => {
+              const hex = currentHex[it.key] ?? "#000000";
+              const overridden = !!custom[it.key];
+              return (
+                <div
+                  key={it.key}
+                  className={cn(
+                    "flex items-center gap-3 rounded-lg border bg-background/60 px-3 py-2",
+                    overridden ? "border-primary/40" : "border-border",
+                  )}
+                >
+                  <label
+                    className="relative h-7 w-7 shrink-0 cursor-pointer rounded-md border border-border shadow-sm"
+                    style={{ backgroundColor: hex }}
+                    title="点击取色"
+                  >
+                    <input
+                      type="color"
+                      value={hex}
+                      onChange={(e) => setCustomColor(it.key, e.target.value)}
+                      className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                      aria-label={`自定义${it.label}`}
+                    />
+                  </label>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-medium text-foreground">
+                      {it.label}
+                      {it.hint && (
+                        <span className="ml-1.5 text-[10px] font-normal text-muted-foreground">
+                          {it.hint}
+                        </span>
+                      )}
+                    </p>
+                    <p className="text-[10px] tabular-nums text-muted-foreground">{hex}</p>
+                  </div>
+                  {overridden && (
+                    <button
+                      type="button"
+                      onClick={() => setCustomColor(it.key, null)}
+                      className="shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                      title="清除此项，恢复主题默认"
+                      aria-label={`清除${it.label}自定义`}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <p className="mt-5 text-center text-[11px] text-muted-foreground">
-        共 {themes.length} 套主题 · 选择后即时生效，刷新页面保持不变
+        共 {themes.length} 套主题 · 支持自定义颜色 · 即时生效，刷新保持不变
       </p>
     </Modal>
   );
