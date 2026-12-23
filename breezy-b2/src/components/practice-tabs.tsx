@@ -28,16 +28,16 @@ interface PracticeTabsProps {
 }
 
 const MOVE_ICONS: Record<string, string> = {
-  预备式: "🧘",
-  两手托天理三焦: "🤲",
-  左右开弓似射雕: "🏹",
-  调理脾胃须单举: "🙌",
-  五劳七伤往后瞧: "👀",
-  摇头摆尾去心火: "🐉",
-  两手攀足固肾腰: "🤸",
-  攥拳怒目增气力: "👊",
-  背后七颠百病消: "🦶",
-  收式: "🌿",
+  预备式: "/moves/预备式.png",
+  两手托天理三焦: "/moves/两手托天理三焦.png",
+  左右开弓似射雕: "/moves/左右开弓似射雕.png",
+  调理脾胃须单举: "/moves/调理脾胃须单举.png",
+  五劳七伤往后瞧: "/moves/五劳七伤往后瞧.png",
+  摇头摆尾去心火: "/moves/摇头摆尾去心火.png",
+  两手攀足固肾腰: "/moves/两手攀足固肾腰.png",
+  攥拳怒目增气力: "/moves/攥拳怒目增气力.png",
+  背后七颠百病消: "/moves/背后七颠百病消.png",
+  收式: "/moves/收式.png",
 };
 
 const TABS = [
@@ -179,9 +179,18 @@ export default function PracticeTabs({
             >
               <Card className="h-full transition-colors group-hover:border-primary">
                 <CardContent className="pt-5 text-center">
-                  <span className="inline-block text-4xl transition-transform group-hover:scale-110">
-                    {MOVE_ICONS[move.name] ?? "🧘"}
-                  </span>
+                  {MOVE_ICONS[move.name]?.startsWith("/moves/") ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={MOVE_ICONS[move.name]}
+                      alt={move.name}
+                      className="mx-auto h-20 w-auto object-contain transition-transform duration-300 group-hover:scale-110"
+                    />
+                  ) : (
+                    <span className="inline-block text-4xl transition-transform group-hover:scale-110">
+                      {MOVE_ICONS[move.name] ?? "🧘"}
+                    </span>
+                  )}
                   <p className="mt-2 text-sm font-medium">{move.name}</p>
                   <p className="text-xs text-muted-foreground">第 {i + 1} 式</p>
                 </CardContent>
