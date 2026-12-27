@@ -25,6 +25,10 @@ export const STORAGE_KEY_DEPTH = "breezy-theme-depth";
 export const DEFAULT_DEPTH = 100;
 
 export function getDepth(value: string | null | undefined): number {
+  // 注意 JS 坑：Number(null)===0、Number("")===0，会被误判为合法浓度 0，
+  // 导致无 localStorage 记录的新访客被错误套上 saturate(0%) 变成黑白。
+  // 显式排除 null / undefined / 空串，回退到默认浓度 100。
+  if (value == null || value === "") return DEFAULT_DEPTH;
   const n = Number(value);
   return Number.isFinite(n) && n >= 0 && n <= 100 ? Math.round(n) : DEFAULT_DEPTH;
 }
